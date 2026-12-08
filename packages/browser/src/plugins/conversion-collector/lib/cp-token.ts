@@ -18,11 +18,13 @@ export const CP_VERSION = 1
 /** Maior `_cp` aceito na leitura. Um token realista fica abaixo de 400. */
 export const CP_MAX_LENGTH = 1024
 
-const META_MAX_KEYS = 10
 const BASE64URL_REGEX = /^[A-Za-z0-9_-]+$/
 
-/** Metadados livres da origem: só valores string. */
-export type CpMeta = Record<string, string>
+/**
+ * Metadados livres da origem: qualquer objeto JSON. As chaves ainda não estão
+ * definidas (08/12); o limite de tamanho é o do token inteiro.
+ */
+export type CpMeta = Record<string, unknown>
 
 /** Clique de uma página para outra, montado pelo SDK no clique. */
 export interface CpRedirectToken {
@@ -51,8 +53,8 @@ export interface CpEmailToken {
   ts: number
   /** Remetente: `"onecontrol"`. */
   o: string
-  /** Ids do disparo; `mid` obrigatório. */
-  meta: CpMeta & { mid: string }
+  /** Dados do disparo, livres. */
+  meta?: CpMeta
 }
 
 export type CpToken = CpRedirectToken | CpEmailToken
@@ -92,19 +94,8 @@ function isEpochSeconds(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value > 0
 }
 
-function readMeta(value: unknown): CpMeta | null {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return null
-  }
-  const keys = Object.keys(value)
-  if (keys.length > META_MAX_KEYS) return null
-  const meta: CpMeta = {}
-  for (const key of keys) {
-    const item = (value as Record<string, unknown>)[key]
-    if (typeof item !== 'string') return null
-    meta[key] = item
-  }
-  return meta
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 /**
@@ -161,8 +152,8 @@ export function decodeCpToken(raw: string | null | undefined): CpToken | null {
   if (p.v !== CP_VERSION) return null
   if (!isEpochSeconds(p.ts) || !isNonEmptyString(p.o)) return null
 
-  const meta = p.meta === undefined ? undefined : readMeta(p.meta)
-  if (meta === null) return null
+  if (p.meta !== undefined && !isPlainObject(p.meta)) return null
+  const meta = p.meta as CpMeta | undefined
 
   if (p.t === 'r') {
     if (!isNonEmptyString(p.aid)) return null
@@ -185,15 +176,9 @@ export function decodeCpToken(raw: string | null | undefined): CpToken | null {
     // INV-9: e-mail não carrega navegador.
     if (p.aid !== undefined || p.sid !== undefined) return null
     if (!isNonEmptyString(p.uid)) return null
-    if (meta === undefined || !isNonEmptyString(meta.mid)) return null
-    return {
-      v: 1,
-      t: 'e',
-      uid: p.uid,
-      ts: p.ts,
-      o: p.o,
-      meta: meta as CpMeta & { mid: string },
-    }
+    const token: CpEmailToken = { v: 1, t: 'e', uid: p.uid, ts: p.ts, o: p.o }
+    if (meta !== undefined) token.meta = meta
+    return token
   }
 
   return null

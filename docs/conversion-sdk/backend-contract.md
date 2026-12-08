@@ -286,7 +286,7 @@ Se o Collector foi implementado para o contrato antigo em envelope v2/snake_case
 
 ## Token `_cp` (handoff entre páginas e de e-mail)
 
-Parâmetro de URL que leva `anonymous_id`, `user_id` (BGID) e `session_id` de uma página para outra (`t: "r"`) ou do e-mail do OneControl para o site (`t: "e"`). Versão 1: JSON compactado em base64url sem padding, **sem assinatura** (não é segredo nem prova de identidade).
+Parâmetro de URL que leva `anonymous_id`, `user_id` (BGID) e `session_id` de uma página para outra (`t: "r"`) ou do e-mail do OneControl para o site (`t: "e"`). Versão 1: JSON compactado em base64url sem padding, **sem assinatura** (não é segredo nem prova de identidade). O campo `meta` é um objeto JSON livre (chaves a definir); o limite é o do token inteiro, 1024 caracteres na leitura.
 
 - Spec (contrato com o OneControl): `acquisition-context/conversion-pipeline/cp-token-spec.md` (repo `tech-utua/acquisition-context`).
 - Codec: `packages/browser/src/plugins/conversion-collector/lib/cp-token.ts` (`encodeCpToken`, `decodeCpToken`).

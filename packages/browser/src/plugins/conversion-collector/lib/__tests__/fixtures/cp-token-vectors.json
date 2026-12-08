@@ -44,7 +44,18 @@
       "token": "eyJ2IjoxLCJ0IjoiciIsImFpZCI6IjNmOGUyYjFjLTdhNGQtNGU5Zi1iNmMyLTFkNWE4ZTdmOWIzMCIsInVpZCI6IkJHMDAwMTIzNDU2NyIsInNpZCI6IjljMWI3ZTQyLTVkM2EtNGY4Ni1hMmUxLTZiOGQ0YzBmN2ExOSIsInRzIjoxNzY1MjA5NjAwLCJvIjoiY2hhdC51dHVhLmNvbS5iciIsIm1ldGEiOnsidXRtX3NvdXJjZSI6ImZhY2Vib29rIn19"
     },
     {
-      "name": "email completo",
+      "name": "email sem meta",
+      "payload": {
+        "v": 1,
+        "t": "e",
+        "uid": "BG0001234567",
+        "ts": 1765180800,
+        "o": "onecontrol"
+      },
+      "token": "eyJ2IjoxLCJ0IjoiZSIsInVpZCI6IkJHMDAwMTIzNDU2NyIsInRzIjoxNzY1MTgwODAwLCJvIjoib25lY29udHJvbCJ9"
+    },
+    {
+      "name": "email com meta de ids em texto",
       "payload": {
         "v": 1,
         "t": "e",
@@ -61,7 +72,7 @@
       "token": "eyJ2IjoxLCJ0IjoiZSIsInVpZCI6IkJHMDAwMTIzNDU2NyIsInRzIjoxNzY1MTgwODAwLCJvIjoib25lY29udHJvbCIsIm1ldGEiOnsibWlkIjoibS04ZjJjMWEiLCJzZW5kX2lkIjoicy0yMDI2MTIwOC0wMSIsImNhbXBhaWduX2lkIjoiMTQ1MiIsInNjaGVkdWxlX2lkIjoiODgifX0"
     },
     {
-      "name": "email com posição do link",
+      "name": "email com meta de valores não texto",
       "payload": {
         "v": 1,
         "t": "e",
@@ -69,28 +80,17 @@
         "ts": 1765180800,
         "o": "onecontrol",
         "meta": {
-          "mid": "m-8f2c1a",
-          "send_id": "s-20261208-01",
-          "campaign_id": "1452",
-          "schedule_id": "88",
-          "link": "3"
+          "campaign_id": 1452,
+          "link": 3,
+          "ativo": true,
+          "vazio": null,
+          "tags": ["natal", "cc"],
+          "envio": {
+            "lote": 7
+          }
         }
       },
-      "token": "eyJ2IjoxLCJ0IjoiZSIsInVpZCI6IkJHMDAwMTIzNDU2NyIsInRzIjoxNzY1MTgwODAwLCJvIjoib25lY29udHJvbCIsIm1ldGEiOnsibWlkIjoibS04ZjJjMWEiLCJzZW5kX2lkIjoicy0yMDI2MTIwOC0wMSIsImNhbXBhaWduX2lkIjoiMTQ1MiIsInNjaGVkdWxlX2lkIjoiODgiLCJsaW5rIjoiMyJ9fQ"
-    },
-    {
-      "name": "email só com mid",
-      "payload": {
-        "v": 1,
-        "t": "e",
-        "uid": "BG0001234567",
-        "ts": 1765180800,
-        "o": "onecontrol",
-        "meta": {
-          "mid": "m-8f2c1a"
-        }
-      },
-      "token": "eyJ2IjoxLCJ0IjoiZSIsInVpZCI6IkJHMDAwMTIzNDU2NyIsInRzIjoxNzY1MTgwODAwLCJvIjoib25lY29udHJvbCIsIm1ldGEiOnsibWlkIjoibS04ZjJjMWEifX0"
+      "token": "eyJ2IjoxLCJ0IjoiZSIsInVpZCI6IkJHMDAwMTIzNDU2NyIsInRzIjoxNzY1MTgwODAwLCJvIjoib25lY29udHJvbCIsIm1ldGEiOnsiY2FtcGFpZ25faWQiOjE0NTIsImxpbmsiOjMsImF0aXZvIjp0cnVlLCJ2YXppbyI6bnVsbCwidGFncyI6WyJuYXRhbCIsImNjIl0sImVudmlvIjp7ImxvdGUiOjd9fX0"
     },
     {
       "name": "meta com texto não ASCII (UTF-8)",
@@ -212,16 +212,16 @@
       "token": "eyJ2IjoxLCJ0IjoiciIsImFpZCI6IjNmOGUyYjFjLTdhNGQtNGU5Zi1iNmMyLTFkNWE4ZTdmOWIzMCIsInNpZCI6IjljMWI3ZTQyLTVkM2EtNGY4Ni1hMmUxLTZiOGQ0YzBmN2ExOSIsInRzIjoxNzY1MjA5NjAwfQ"
     },
     {
-      "name": "meta com valor não texto",
-      "token": "eyJ2IjoxLCJ0IjoiciIsImFpZCI6IjNmOGUyYjFjLTdhNGQtNGU5Zi1iNmMyLTFkNWE4ZTdmOWIzMCIsInNpZCI6IjljMWI3ZTQyLTVkM2EtNGY4Ni1hMmUxLTZiOGQ0YzBmN2ExOSIsInRzIjoxNzY1MjA5NjAwLCJvIjoidXR1YS5jb20uYnIiLCJtZXRhIjp7ImxpbmsiOjN9fQ"
-    },
-    {
       "name": "meta que é lista",
       "token": "eyJ2IjoxLCJ0IjoiciIsImFpZCI6IjNmOGUyYjFjLTdhNGQtNGU5Zi1iNmMyLTFkNWE4ZTdmOWIzMCIsInNpZCI6IjljMWI3ZTQyLTVkM2EtNGY4Ni1hMmUxLTZiOGQ0YzBmN2ExOSIsInRzIjoxNzY1MjA5NjAwLCJvIjoidXR1YS5jb20uYnIiLCJtZXRhIjpbImEiXX0"
     },
     {
-      "name": "meta com mais de 10 chaves",
-      "token": "eyJ2IjoxLCJ0IjoiciIsImFpZCI6IjNmOGUyYjFjLTdhNGQtNGU5Zi1iNmMyLTFkNWE4ZTdmOWIzMCIsInNpZCI6IjljMWI3ZTQyLTVkM2EtNGY4Ni1hMmUxLTZiOGQ0YzBmN2ExOSIsInRzIjoxNzY1MjA5NjAwLCJvIjoidXR1YS5jb20uYnIiLCJtZXRhIjp7ImswIjoieCIsImsxIjoieCIsImsyIjoieCIsImszIjoieCIsIms0IjoieCIsIms1IjoieCIsIms2IjoieCIsIms3IjoieCIsIms4IjoieCIsIms5IjoieCIsImsxMCI6IngifX0"
+      "name": "meta nulo",
+      "token": "eyJ2IjoxLCJ0IjoiciIsImFpZCI6IjNmOGUyYjFjLTdhNGQtNGU5Zi1iNmMyLTFkNWE4ZTdmOWIzMCIsInNpZCI6IjljMWI3ZTQyLTVkM2EtNGY4Ni1hMmUxLTZiOGQ0YzBmN2ExOSIsInRzIjoxNzY1MjA5NjAwLCJvIjoidXR1YS5jb20uYnIiLCJtZXRhIjpudWxsfQ"
+    },
+    {
+      "name": "meta como texto",
+      "token": "eyJ2IjoxLCJ0IjoiciIsImFpZCI6IjNmOGUyYjFjLTdhNGQtNGU5Zi1iNmMyLTFkNWE4ZTdmOWIzMCIsInNpZCI6IjljMWI3ZTQyLTVkM2EtNGY4Ni1hMmUxLTZiOGQ0YzBmN2ExOSIsInRzIjoxNzY1MjA5NjAwLCJvIjoidXR1YS5jb20uYnIiLCJtZXRhIjoiYSJ9"
     },
     {
       "name": "email com aid (INV-9)",
@@ -234,14 +234,6 @@
     {
       "name": "email sem uid",
       "token": "eyJ2IjoxLCJ0IjoiZSIsInRzIjoxNzY1MTgwODAwLCJvIjoib25lY29udHJvbCIsIm1ldGEiOnsibWlkIjoibS04ZjJjMWEifX0"
-    },
-    {
-      "name": "email sem meta",
-      "token": "eyJ2IjoxLCJ0IjoiZSIsInVpZCI6IkJHMDAwMTIzNDU2NyIsInRzIjoxNzY1MTgwODAwLCJvIjoib25lY29udHJvbCJ9"
-    },
-    {
-      "name": "email sem mid",
-      "token": "eyJ2IjoxLCJ0IjoiZSIsInVpZCI6IkJHMDAwMTIzNDU2NyIsInRzIjoxNzY1MTgwODAwLCJvIjoib25lY29udHJvbCIsIm1ldGEiOnsic2VuZF9pZCI6InMtMSJ9fQ"
     },
     {
       "name": "maior que 1024 caracteres",

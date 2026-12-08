@@ -117,7 +117,8 @@ describe('tamanho do link com _cp', () => {
   const p999Url = 'https://utua.com.br/' + fill(564)
   const p99999Url = 'https://utua.com.br/' + fill(1086)
 
-  // Maiores valores vistos em prd: user_id 73, hostname 48.
+  // Maiores valores vistos em prd: user_id 73, hostname 48. O meta do e-mail
+  // é livre; aqui vai um exemplo com ids do disparo.
   const worstRedirect: CpToken = {
     v: 1,
     t: 'r',
