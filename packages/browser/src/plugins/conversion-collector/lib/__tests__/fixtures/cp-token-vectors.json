@@ -1,0 +1,251 @@
+{
+  "version": 1,
+  "note": "Vetores do token _cp v1 (AU-785). Gerados com Buffer.toString(\"base64url\") do Node, independente do codec. Spec: acquisition-context/conversion-pipeline/cp-token-spec.md",
+  "valid": [
+    {
+      "name": "redirect mínimo (sem uid)",
+      "payload": {
+        "v": 1,
+        "t": "r",
+        "aid": "3f8e2b1c-7a4d-4e9f-b6c2-1d5a8e7f9b30",
+        "sid": "9c1b7e42-5d3a-4f86-a2e1-6b8d4c0f7a19",
+        "ts": 1765209600,
+        "o": "utua.com.br"
+      },
+      "token": "eyJ2IjoxLCJ0IjoiciIsImFpZCI6IjNmOGUyYjFjLTdhNGQtNGU5Zi1iNmMyLTFkNWE4ZTdmOWIzMCIsInNpZCI6IjljMWI3ZTQyLTVkM2EtNGY4Ni1hMmUxLTZiOGQ0YzBmN2ExOSIsInRzIjoxNzY1MjA5NjAwLCJvIjoidXR1YS5jb20uYnIifQ"
+    },
+    {
+      "name": "redirect com uid",
+      "payload": {
+        "v": 1,
+        "t": "r",
+        "aid": "3f8e2b1c-7a4d-4e9f-b6c2-1d5a8e7f9b30",
+        "uid": "BG0001234567",
+        "sid": "9c1b7e42-5d3a-4f86-a2e1-6b8d4c0f7a19",
+        "ts": 1765209600,
+        "o": "utua.com.br"
+      },
+      "token": "eyJ2IjoxLCJ0IjoiciIsImFpZCI6IjNmOGUyYjFjLTdhNGQtNGU5Zi1iNmMyLTFkNWE4ZTdmOWIzMCIsInVpZCI6IkJHMDAwMTIzNDU2NyIsInNpZCI6IjljMWI3ZTQyLTVkM2EtNGY4Ni1hMmUxLTZiOGQ0YzBmN2ExOSIsInRzIjoxNzY1MjA5NjAwLCJvIjoidXR1YS5jb20uYnIifQ"
+    },
+    {
+      "name": "redirect com uid e meta",
+      "payload": {
+        "v": 1,
+        "t": "r",
+        "aid": "3f8e2b1c-7a4d-4e9f-b6c2-1d5a8e7f9b30",
+        "uid": "BG0001234567",
+        "sid": "9c1b7e42-5d3a-4f86-a2e1-6b8d4c0f7a19",
+        "ts": 1765209600,
+        "o": "chat.utua.com.br",
+        "meta": {
+          "utm_source": "facebook"
+        }
+      },
+      "token": "eyJ2IjoxLCJ0IjoiciIsImFpZCI6IjNmOGUyYjFjLTdhNGQtNGU5Zi1iNmMyLTFkNWE4ZTdmOWIzMCIsInVpZCI6IkJHMDAwMTIzNDU2NyIsInNpZCI6IjljMWI3ZTQyLTVkM2EtNGY4Ni1hMmUxLTZiOGQ0YzBmN2ExOSIsInRzIjoxNzY1MjA5NjAwLCJvIjoiY2hhdC51dHVhLmNvbS5iciIsIm1ldGEiOnsidXRtX3NvdXJjZSI6ImZhY2Vib29rIn19"
+    },
+    {
+      "name": "email completo",
+      "payload": {
+        "v": 1,
+        "t": "e",
+        "uid": "BG0001234567",
+        "ts": 1765180800,
+        "o": "onecontrol",
+        "meta": {
+          "mid": "m-8f2c1a",
+          "send_id": "s-20261208-01",
+          "campaign_id": "1452",
+          "schedule_id": "88"
+        }
+      },
+      "token": "eyJ2IjoxLCJ0IjoiZSIsInVpZCI6IkJHMDAwMTIzNDU2NyIsInRzIjoxNzY1MTgwODAwLCJvIjoib25lY29udHJvbCIsIm1ldGEiOnsibWlkIjoibS04ZjJjMWEiLCJzZW5kX2lkIjoicy0yMDI2MTIwOC0wMSIsImNhbXBhaWduX2lkIjoiMTQ1MiIsInNjaGVkdWxlX2lkIjoiODgifX0"
+    },
+    {
+      "name": "email com posição do link",
+      "payload": {
+        "v": 1,
+        "t": "e",
+        "uid": "BG0001234567",
+        "ts": 1765180800,
+        "o": "onecontrol",
+        "meta": {
+          "mid": "m-8f2c1a",
+          "send_id": "s-20261208-01",
+          "campaign_id": "1452",
+          "schedule_id": "88",
+          "link": "3"
+        }
+      },
+      "token": "eyJ2IjoxLCJ0IjoiZSIsInVpZCI6IkJHMDAwMTIzNDU2NyIsInRzIjoxNzY1MTgwODAwLCJvIjoib25lY29udHJvbCIsIm1ldGEiOnsibWlkIjoibS04ZjJjMWEiLCJzZW5kX2lkIjoicy0yMDI2MTIwOC0wMSIsImNhbXBhaWduX2lkIjoiMTQ1MiIsInNjaGVkdWxlX2lkIjoiODgiLCJsaW5rIjoiMyJ9fQ"
+    },
+    {
+      "name": "email só com mid",
+      "payload": {
+        "v": 1,
+        "t": "e",
+        "uid": "BG0001234567",
+        "ts": 1765180800,
+        "o": "onecontrol",
+        "meta": {
+          "mid": "m-8f2c1a"
+        }
+      },
+      "token": "eyJ2IjoxLCJ0IjoiZSIsInVpZCI6IkJHMDAwMTIzNDU2NyIsInRzIjoxNzY1MTgwODAwLCJvIjoib25lY29udHJvbCIsIm1ldGEiOnsibWlkIjoibS04ZjJjMWEifX0"
+    },
+    {
+      "name": "meta com texto não ASCII (UTF-8)",
+      "payload": {
+        "v": 1,
+        "t": "r",
+        "aid": "3f8e2b1c-7a4d-4e9f-b6c2-1d5a8e7f9b30",
+        "sid": "9c1b7e42-5d3a-4f86-a2e1-6b8d4c0f7a19",
+        "ts": 1765209600,
+        "o": "utua.com.br",
+        "meta": {
+          "campanha": "promoção de natal 🎄"
+        }
+      },
+      "token": "eyJ2IjoxLCJ0IjoiciIsImFpZCI6IjNmOGUyYjFjLTdhNGQtNGU5Zi1iNmMyLTFkNWE4ZTdmOWIzMCIsInNpZCI6IjljMWI3ZTQyLTVkM2EtNGY4Ni1hMmUxLTZiOGQ0YzBmN2ExOSIsInRzIjoxNzY1MjA5NjAwLCJvIjoidXR1YS5jb20uYnIiLCJtZXRhIjp7ImNhbXBhbmhhIjoicHJvbW_Dp8OjbyBkZSBuYXRhbCDwn46EIn19"
+    }
+  ],
+  "decodeOnly": [
+    {
+      "name": "chaves fora da ordem canônica",
+      "token": "eyJvIjoidXR1YS5jb20uYnIiLCJ0cyI6MTc2NTIwOTYwMCwic2lkIjoiOWMxYjdlNDItNWQzYS00Zjg2LWEyZTEtNmI4ZDRjMGY3YTE5IiwiYWlkIjoiM2Y4ZTJiMWMtN2E0ZC00ZTlmLWI2YzItMWQ1YThlN2Y5YjMwIiwidCI6InIiLCJ2IjoxfQ",
+      "expected": {
+        "v": 1,
+        "t": "r",
+        "aid": "3f8e2b1c-7a4d-4e9f-b6c2-1d5a8e7f9b30",
+        "sid": "9c1b7e42-5d3a-4f86-a2e1-6b8d4c0f7a19",
+        "ts": 1765209600,
+        "o": "utua.com.br"
+      }
+    },
+    {
+      "name": "chave desconhecida é descartada",
+      "token": "eyJ2IjoxLCJ0IjoiciIsImFpZCI6IjNmOGUyYjFjLTdhNGQtNGU5Zi1iNmMyLTFkNWE4ZTdmOWIzMCIsInNpZCI6IjljMWI3ZTQyLTVkM2EtNGY4Ni1hMmUxLTZiOGQ0YzBmN2ExOSIsInRzIjoxNzY1MjA5NjAwLCJvIjoidXR1YS5jb20uYnIiLCJ4IjoiZnV0dXJvIn0",
+      "expected": {
+        "v": 1,
+        "t": "r",
+        "aid": "3f8e2b1c-7a4d-4e9f-b6c2-1d5a8e7f9b30",
+        "sid": "9c1b7e42-5d3a-4f86-a2e1-6b8d4c0f7a19",
+        "ts": 1765209600,
+        "o": "utua.com.br"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "vazio",
+      "token": ""
+    },
+    {
+      "name": "caractere fora do base64url",
+      "token": "eyJ2IjoxLCJ0IjoiciIs.mFpZCI6IjNmOGUyYjFjLTdhNGQtNGU5Zi1iNmMyLTFkNWE4ZTdmOWIzMCIsInNpZCI6IjljMWI3ZTQyLTVkM2EtNGY4Ni1hMmUxLTZiOGQ0YzBmN2ExOSIsInRzIjoxNzY1MjA5NjAwLCJvIjoidXR1YS5jb20uYnIifQ"
+    },
+    {
+      "name": "base64 comum com + e /",
+      "token": "eyJ2IjoxLCJ0IjoiciIsImFpZCI6IjNmOGUyYjFjLTdhNGQtNGU5Zi1iNmMyLTFkNWE4ZTdmOWIzMCIsInNpZCI6IjljMWI3ZTQyLTVkM2EtNGY4Ni1hMmUxLTZiOGQ0YzBmN2ExOSIsInRzIjoxNzY1MjA5NjAwLCJvIjoidXR1YS5jb20uYnI/Pj4+In0"
+    },
+    {
+      "name": "com padding =",
+      "token": "eyJ2IjoxLCJ0IjoiciIsImFpZCI6IjNmOGUyYjFjLTdhNGQtNGU5Zi1iNmMyLTFkNWE4ZTdmOWIzMCIsInNpZCI6IjljMWI3ZTQyLTVkM2EtNGY4Ni1hMmUxLTZiOGQ0YzBmN2ExOSIsInRzIjoxNzY1MjA5NjAwLCJvIjoidXR1YS5jb20uYnIifQ=="
+    },
+    {
+      "name": "base64 truncado (resto 1)",
+      "token": "eyJ2IjoxLCJ0IjoiciIsImFpZCI6IjNmOGUyYjFjLTdhNGQtNGU5Zi1iNmMyLTFkNWE4ZTdmOWIzMCIsInNpZCI6IjljMWI3ZTQyLTVkM2EtNGY4Ni1hMmUxLTZiOGQ0YzBmN2ExOSIsInRzIjoxNzY1MjA5NjAwLCJvIjoidXR1YS5jb20uYnIif"
+    },
+    {
+      "name": "não é JSON",
+      "token": "aXN0byBuw6NvIMOpIGpzb24"
+    },
+    {
+      "name": "JSON que não é objeto",
+      "token": "WzEsInIiXQ"
+    },
+    {
+      "name": "UTF-8 inválido",
+      "token": "e__-fQ"
+    },
+    {
+      "name": "versão 2",
+      "token": "eyJ2IjoyLCJ0IjoiciIsImFpZCI6IjNmOGUyYjFjLTdhNGQtNGU5Zi1iNmMyLTFkNWE4ZTdmOWIzMCIsInNpZCI6IjljMWI3ZTQyLTVkM2EtNGY4Ni1hMmUxLTZiOGQ0YzBmN2ExOSIsInRzIjoxNzY1MjA5NjAwLCJvIjoidXR1YS5jb20uYnIifQ"
+    },
+    {
+      "name": "versão como texto",
+      "token": "eyJ2IjoiMSIsInQiOiJyIiwiYWlkIjoiM2Y4ZTJiMWMtN2E0ZC00ZTlmLWI2YzItMWQ1YThlN2Y5YjMwIiwic2lkIjoiOWMxYjdlNDItNWQzYS00Zjg2LWEyZTEtNmI4ZDRjMGY3YTE5IiwidHMiOjE3NjUyMDk2MDAsIm8iOiJ1dHVhLmNvbS5iciJ9"
+    },
+    {
+      "name": "tipo desconhecido",
+      "token": "eyJ2IjoxLCJ0IjoiYSIsImFpZCI6IjNmOGUyYjFjLTdhNGQtNGU5Zi1iNmMyLTFkNWE4ZTdmOWIzMCIsInNpZCI6IjljMWI3ZTQyLTVkM2EtNGY4Ni1hMmUxLTZiOGQ0YzBmN2ExOSIsInRzIjoxNzY1MjA5NjAwLCJvIjoidXR1YS5jb20uYnIifQ"
+    },
+    {
+      "name": "sem tipo",
+      "token": "eyJ2IjoxLCJhaWQiOiIzZjhlMmIxYy03YTRkLTRlOWYtYjZjMi0xZDVhOGU3ZjliMzAiLCJzaWQiOiI5YzFiN2U0Mi01ZDNhLTRmODYtYTJlMS02YjhkNGMwZjdhMTkiLCJ0cyI6MTc2NTIwOTYwMCwibyI6InV0dWEuY29tLmJyIn0"
+    },
+    {
+      "name": "redirect sem sid",
+      "token": "eyJ2IjoxLCJ0IjoiciIsImFpZCI6IjNmOGUyYjFjLTdhNGQtNGU5Zi1iNmMyLTFkNWE4ZTdmOWIzMCIsInRzIjoxNzY1MjA5NjAwLCJvIjoidXR1YS5jb20uYnIifQ"
+    },
+    {
+      "name": "redirect com sid que não é UUID v4",
+      "token": "eyJ2IjoxLCJ0IjoiciIsImFpZCI6IjNmOGUyYjFjLTdhNGQtNGU5Zi1iNmMyLTFkNWE4ZTdmOWIzMCIsInNpZCI6ImFiYyIsInRzIjoxNzY1MjA5NjAwLCJvIjoidXR1YS5jb20uYnIifQ"
+    },
+    {
+      "name": "redirect sem aid",
+      "token": "eyJ2IjoxLCJ0IjoiciIsInNpZCI6IjljMWI3ZTQyLTVkM2EtNGY4Ni1hMmUxLTZiOGQ0YzBmN2ExOSIsInRzIjoxNzY1MjA5NjAwLCJvIjoidXR1YS5jb20uYnIifQ"
+    },
+    {
+      "name": "redirect com uid vazio",
+      "token": "eyJ2IjoxLCJ0IjoiciIsImFpZCI6IjNmOGUyYjFjLTdhNGQtNGU5Zi1iNmMyLTFkNWE4ZTdmOWIzMCIsInNpZCI6IjljMWI3ZTQyLTVkM2EtNGY4Ni1hMmUxLTZiOGQ0YzBmN2ExOSIsInRzIjoxNzY1MjA5NjAwLCJvIjoidXR1YS5jb20uYnIiLCJ1aWQiOiIifQ"
+    },
+    {
+      "name": "ts como texto",
+      "token": "eyJ2IjoxLCJ0IjoiciIsImFpZCI6IjNmOGUyYjFjLTdhNGQtNGU5Zi1iNmMyLTFkNWE4ZTdmOWIzMCIsInNpZCI6IjljMWI3ZTQyLTVkM2EtNGY4Ni1hMmUxLTZiOGQ0YzBmN2ExOSIsInRzIjoiMTc2NTIwOTYwMCIsIm8iOiJ1dHVhLmNvbS5iciJ9"
+    },
+    {
+      "name": "ts em milissegundos com fração",
+      "token": "eyJ2IjoxLCJ0IjoiciIsImFpZCI6IjNmOGUyYjFjLTdhNGQtNGU5Zi1iNmMyLTFkNWE4ZTdmOWIzMCIsInNpZCI6IjljMWI3ZTQyLTVkM2EtNGY4Ni1hMmUxLTZiOGQ0YzBmN2ExOSIsInRzIjoxNzY1MjA5NjAwLjUsIm8iOiJ1dHVhLmNvbS5iciJ9"
+    },
+    {
+      "name": "sem o",
+      "token": "eyJ2IjoxLCJ0IjoiciIsImFpZCI6IjNmOGUyYjFjLTdhNGQtNGU5Zi1iNmMyLTFkNWE4ZTdmOWIzMCIsInNpZCI6IjljMWI3ZTQyLTVkM2EtNGY4Ni1hMmUxLTZiOGQ0YzBmN2ExOSIsInRzIjoxNzY1MjA5NjAwfQ"
+    },
+    {
+      "name": "meta com valor não texto",
+      "token": "eyJ2IjoxLCJ0IjoiciIsImFpZCI6IjNmOGUyYjFjLTdhNGQtNGU5Zi1iNmMyLTFkNWE4ZTdmOWIzMCIsInNpZCI6IjljMWI3ZTQyLTVkM2EtNGY4Ni1hMmUxLTZiOGQ0YzBmN2ExOSIsInRzIjoxNzY1MjA5NjAwLCJvIjoidXR1YS5jb20uYnIiLCJtZXRhIjp7ImxpbmsiOjN9fQ"
+    },
+    {
+      "name": "meta que é lista",
+      "token": "eyJ2IjoxLCJ0IjoiciIsImFpZCI6IjNmOGUyYjFjLTdhNGQtNGU5Zi1iNmMyLTFkNWE4ZTdmOWIzMCIsInNpZCI6IjljMWI3ZTQyLTVkM2EtNGY4Ni1hMmUxLTZiOGQ0YzBmN2ExOSIsInRzIjoxNzY1MjA5NjAwLCJvIjoidXR1YS5jb20uYnIiLCJtZXRhIjpbImEiXX0"
+    },
+    {
+      "name": "meta com mais de 10 chaves",
+      "token": "eyJ2IjoxLCJ0IjoiciIsImFpZCI6IjNmOGUyYjFjLTdhNGQtNGU5Zi1iNmMyLTFkNWE4ZTdmOWIzMCIsInNpZCI6IjljMWI3ZTQyLTVkM2EtNGY4Ni1hMmUxLTZiOGQ0YzBmN2ExOSIsInRzIjoxNzY1MjA5NjAwLCJvIjoidXR1YS5jb20uYnIiLCJtZXRhIjp7ImswIjoieCIsImsxIjoieCIsImsyIjoieCIsImszIjoieCIsIms0IjoieCIsIms1IjoieCIsIms2IjoieCIsIms3IjoieCIsIms4IjoieCIsIms5IjoieCIsImsxMCI6IngifX0"
+    },
+    {
+      "name": "email com aid (INV-9)",
+      "token": "eyJ2IjoxLCJ0IjoiZSIsInVpZCI6IkJHMDAwMTIzNDU2NyIsInRzIjoxNzY1MTgwODAwLCJvIjoib25lY29udHJvbCIsIm1ldGEiOnsibWlkIjoibS04ZjJjMWEiLCJzZW5kX2lkIjoicy0yMDI2MTIwOC0wMSIsImNhbXBhaWduX2lkIjoiMTQ1MiIsInNjaGVkdWxlX2lkIjoiODgifSwiYWlkIjoiM2Y4ZTJiMWMtN2E0ZC00ZTlmLWI2YzItMWQ1YThlN2Y5YjMwIn0"
+    },
+    {
+      "name": "email com sid (INV-9)",
+      "token": "eyJ2IjoxLCJ0IjoiZSIsInVpZCI6IkJHMDAwMTIzNDU2NyIsInRzIjoxNzY1MTgwODAwLCJvIjoib25lY29udHJvbCIsIm1ldGEiOnsibWlkIjoibS04ZjJjMWEiLCJzZW5kX2lkIjoicy0yMDI2MTIwOC0wMSIsImNhbXBhaWduX2lkIjoiMTQ1MiIsInNjaGVkdWxlX2lkIjoiODgifSwic2lkIjoiOWMxYjdlNDItNWQzYS00Zjg2LWEyZTEtNmI4ZDRjMGY3YTE5In0"
+    },
+    {
+      "name": "email sem uid",
+      "token": "eyJ2IjoxLCJ0IjoiZSIsInRzIjoxNzY1MTgwODAwLCJvIjoib25lY29udHJvbCIsIm1ldGEiOnsibWlkIjoibS04ZjJjMWEifX0"
+    },
+    {
+      "name": "email sem meta",
+      "token": "eyJ2IjoxLCJ0IjoiZSIsInVpZCI6IkJHMDAwMTIzNDU2NyIsInRzIjoxNzY1MTgwODAwLCJvIjoib25lY29udHJvbCJ9"
+    },
+    {
+      "name": "email sem mid",
+      "token": "eyJ2IjoxLCJ0IjoiZSIsInVpZCI6IkJHMDAwMTIzNDU2NyIsInRzIjoxNzY1MTgwODAwLCJvIjoib25lY29udHJvbCIsIm1ldGEiOnsic2VuZF9pZCI6InMtMSJ9fQ"
+    },
+    {
+      "name": "maior que 1024 caracteres",
+      "token": "eyJ2IjoxLCJ0IjoiciIsImFpZCI6IjNmOGUyYjFjLTdhNGQtNGU5Zi1iNmMyLTFkNWE4ZTdmOWIzMCIsInNpZCI6IjljMWI3ZTQyLTVkM2EtNGY4Ni1hMmUxLTZiOGQ0YzBmN2ExOSIsInRzIjoxNzY1MjA5NjAwLCJvIjoidXR1YS5jb20uYnIiLCJtZXRhIjp7InBhZCI6Inh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4In19"
+    }
+  ]
+}
