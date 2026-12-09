@@ -101,4 +101,25 @@ describe('normalizeCollectEvent', () => {
     expect(flat.utm_medium).toBe('email')
     expect(flat.gclid).toBe('legacy-gclid')
   })
+
+  it('prefers context.campaign over properties (SDK restores the landing case there)', () => {
+    const flat = normalizeCollectEvent({
+      type: 'page',
+      anonymousId: '550e8400-e29b-41d4-a716-446655440001',
+      messageId: '550e8400-e29b-41d4-a716-446655440002',
+      timestamp: '2026-06-08T12:00:00.000Z',
+      properties: {
+        fbclid: 'IwAR0AbC_dEf',
+        query_params: { fbclid: 'IwAR0AbC_dEf', utm_source: 'Facebook' },
+      },
+      context: {
+        sessionId: '660e8400-e29b-41d4-a716-446655440000',
+        campaign: { source: 'Facebook', fbclid: 'IwAR0AbC_dEf', gclid: 'new' },
+      },
+    })
+
+    expect(flat.utm_source).toBe('Facebook')
+    expect(flat.fbclid).toBe('IwAR0AbC_dEf')
+    expect(flat.gclid).toBe('new')
+  })
 })
