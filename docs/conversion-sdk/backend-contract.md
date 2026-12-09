@@ -283,3 +283,13 @@ Se o Collector foi implementado para o contrato antigo em envelope v2/snake_case
 | UTMs apenas em `properties.utm_*` | `context.campaign.*` como fonte canônica, `properties` como fallback |
 | Endpoint `/collector` ou `/v1/conversion/collect` direto | Endpoint same-origin `/collect` com proxy/rewrite para o Collector |
 | Envelope v2 com snake_case | Payload analytics-next nativo camelCase |
+
+## Token `_cp` (handoff entre páginas e de e-mail)
+
+Parâmetro de URL que leva `anonymous_id`, `user_id` (BGID) e `session_id` de uma página para outra (`t: "r"`) ou do e-mail do OneControl para o site (`t: "e"`). Versão 1: JSON compactado em base64url sem padding, **sem assinatura** (não é segredo nem prova de identidade). O campo `meta` é um objeto JSON livre (chaves a definir); o limite é o do token inteiro, 1024 caracteres na leitura.
+
+- Spec (contrato com o OneControl): `acquisition-context/conversion-pipeline/cp-token-spec.md` (repo `tech-utua/acquisition-context`).
+- Codec: `packages/browser/src/plugins/conversion-collector/lib/cp-token.ts` (`encodeCpToken`, `decodeCpToken`).
+- Vetores de teste (fonte da verdade): `packages/browser/src/plugins/conversion-collector/lib/__tests__/fixtures/cp-token-vectors.json`.
+
+O collector não lê nem emite o `_cp`: o script do site lê o token na chegada, adota a identidade e limpa a URL.

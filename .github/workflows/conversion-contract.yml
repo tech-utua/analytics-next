@@ -16,6 +16,11 @@ name: Conversion Contract
 # is emitted by the producer. This gate does NOT require E2E_TESTS_TOKEN,
 # so it runs on every PR.
 #
+# Also runs the unit tests of the browser conversion-collector plugin
+# (session, batching, enrichment, identify and the `_cp` token codec with
+# its test vectors). Only that folder: the rest of packages/browser is the
+# upstream Segment suite and stays out of this gate.
+#
 # Scope: this workflow is intentionally narrow. Full monorepo QA
 # continues to live in `.buildkite/pipeline.yml` and `.github/workflows/ci.yml`.
 
@@ -61,6 +66,29 @@ jobs:
 
       - name: '@utua/conversion-pipeline-collector typecheck'
         run: yarn workspace @utua/conversion-pipeline-collector tsc
+
+  conversion-collector-sdk:
+    name: '@segment/analytics-next — conversion-collector unit tests'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'yarn'
+
+      - name: Install dependencies (yarn immutable)
+        run: yarn install --immutable
+
+      - name: Build browser SDK dependencies
+        # packages/browser/jest.config.js overrides the src/ module map, so
+        # workspace deps (analytics-core, page-tools, generic-utils) resolve
+        # from their dist/ and must be built first.
+        run: yarn turbo run --filter=@segment/analytics-next^... build
+
+      - name: conversion-collector plugin tests
+        run: yarn workspace @segment/analytics-next jest src/plugins/conversion-collector
 
   producer-wire-contract:
     name: '@segment/analytics-next — producer wire contract (Playwright)'
