@@ -1,5 +1,6 @@
 import { Plugin } from '../../core/plugin'
 import { appEnrichment } from './app-enrichment'
+import { attributionCaseRestore } from './enrichment/attribution-case-restore'
 import { clickIdEnrichment } from './enrichment/click-id-enrichment'
 import { conversionConsentEnrichment } from './enrichment/consent-enrichment'
 import { conversionContextEnrichment } from './enrichment/context-enrichment'
@@ -12,7 +13,8 @@ import { sessionEnrichment } from './session-enrichment'
 import type { ConversionCollectorSettings } from './types'
 
 /**
- * MVP UTUA pipeline: click-ids (before) → session (enrichment) → collector.
+ * MVP UTUA pipeline: click-ids → attribution case restore (before) → session
+ * (enrichment) → collector.
  * Register together with `envEnrichment` in lean bootstrap.
  * Optional legacy enrichments are off unless explicitly enabled.
  */
@@ -21,6 +23,7 @@ export function conversionPipelinePlugins(
 ): Plugin[] {
   const plugins: Plugin[] = [
     clickIdEnrichment(),
+    attributionCaseRestore(),
     fbpEnrichment(),
     appEnrichment(settings),
     sessionEnrichment(settings),

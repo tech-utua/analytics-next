@@ -1,4 +1,4 @@
-const QUERY_PARAMS_SESSION_KEY = '__bg_analytics_query_params'
+export const QUERY_PARAMS_SESSION_KEY = '__bg_analytics_query_params'
 
 export function parseLocationSearchParams(
   search?: string

@@ -193,6 +193,57 @@ describe('Conversion pipeline — native collect contract', () => {
     expect(pageEvent?.context.campaign?.gclid).toBe('abc')
   })
 
+  it('keeps the landing case of click ids and utms on internal navigation', async () => {
+    setupBrowserWindow(
+      '/landing',
+      '?utm_source=Facebook&utm_campaign=Cartao-EN&fbclid=IwAR0AbC_dEf&gclid=Cj0KCQiA'
+    )
+
+    const [analytics] = await AnalyticsBrowser.load(
+      {
+        writeKey: 'conversion-pipeline',
+        cdnSettings: conversionCdnSettingsMinimal,
+        plugins: [
+          envEnrichment,
+          ...conversionPipelinePlugins({
+            endpoint: COLLECTOR_ENDPOINT,
+            retryAttempts: 0,
+            flushIntervalMs: 60_000,
+            batchSize: 10,
+          }),
+        ],
+      },
+      { integrations: { 'Segment.io': false } }
+    )
+
+    await analytics.page()
+    // The site theme forwards the params lowercased on its internal links.
+    window.history.replaceState(
+      {},
+      '',
+      '/artigo?utm_source=facebook&utm_campaign=cartao-en&fbclid=iwar0abc_def&gclid=bbb'
+    )
+    await analytics.page()
+    await analytics.identify('u', { email: 'x@y.com' })
+
+    const body = JSON.parse(
+      String(fetchMock.mock.calls[0]?.[1]?.body)
+    ) as Array<{
+      type: string
+      context: { campaign?: Record<string, unknown> }
+    }>
+    const internalPage = body[1]
+
+    expect(internalPage?.type).toBe('page')
+    expect(internalPage?.context.campaign).toMatchObject({
+      source: 'Facebook',
+      name: 'Cartao-EN',
+      fbclid: 'IwAR0AbC_dEf',
+      // a different click id is a new click and is kept as is
+      gclid: 'bbb',
+    })
+  })
+
   it('reuses session within inactivity window and rotates after expiry', () => {
     document.cookie = `${SESSION_COOKIE}=; path=/; max-age=0; SameSite=Lax`
     document.cookie = `${ACTIVITY_COOKIE}=; path=/; max-age=0; SameSite=Lax`
