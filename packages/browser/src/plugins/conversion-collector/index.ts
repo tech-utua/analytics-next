@@ -14,6 +14,10 @@ export {
 } from './runtime-registry'
 export { appEnrichment } from './app-enrichment'
 export { clickIdEnrichment } from './enrichment/click-id-enrichment'
+export {
+  attributionCaseRestore,
+  restoreCampaignCase,
+} from './enrichment/attribution-case-restore'
 export { fbpEnrichment } from './enrichment/fbp-enrichment'
 export { sessionEnrichment } from './session-enrichment'
 export { conversionConsentEnrichment } from './enrichment/consent-enrichment'
