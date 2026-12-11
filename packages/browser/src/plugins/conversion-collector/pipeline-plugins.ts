@@ -7,13 +7,15 @@ import { conversionContextEnrichment } from './enrichment/context-enrichment'
 import { fbpEnrichment } from './enrichment/fbp-enrichment'
 import { conversionIdentifyEnrichment } from './enrichment/identify-enrichment'
 import { conversionPageEnrichment } from './enrichment/page-enrichment'
+import { onecontrolEnrichment } from './enrichment/onecontrol-enrichment'
 import { conversionGptSlotEventsPlugin } from './gpt-slot-events'
 import { conversionCollectorPlugin } from './destination-plugin'
 import { sessionEnrichment } from './session-enrichment'
 import type { ConversionCollectorSettings } from './types'
 
 /**
- * MVP UTUA pipeline: click-ids → attribution case restore (before) → session
+ * MVP UTUA pipeline: OneControl `oc` (tira da URL) → click-ids → attribution
+ * case restore (before) → session
  * (enrichment) → collector.
  * Register together with `envEnrichment` in lean bootstrap.
  * Optional legacy enrichments are off unless explicitly enabled.
@@ -22,6 +24,7 @@ export function conversionPipelinePlugins(
   settings: ConversionCollectorSettings
 ): Plugin[] {
   const plugins: Plugin[] = [
+    onecontrolEnrichment(),
     clickIdEnrichment(),
     attributionCaseRestore(),
     fbpEnrichment(),
