@@ -296,7 +296,11 @@ Se o Collector foi implementado para o contrato antigo em envelope v2/snake_case
 
 ## Token `_cp` (handoff entre páginas e de e-mail)
 
-Parâmetro de URL que leva `anonymous_id`, `user_id` (BGID) e `session_id` de uma página para outra (`t: "r"`) ou do e-mail do OneControl para o site (`t: "e"`). Versão 1: JSON compactado em base64url sem padding, **sem assinatura** (não é segredo nem prova de identidade). O campo `meta` é um objeto JSON livre (chaves a definir); o limite é o do token inteiro, 1024 caracteres na leitura.
+Parâmetro de URL que leva `anonymous_id`, `user_id` (BGID) e `session_id` de uma página para outra (`t: "r"`) ou do e-mail do OneControl para o site (`t: "e"`). Versão 1: JSON compactado em base64url sem padding, **sem assinatura** (não é segredo nem prova de identidade). O campo `meta` é um objeto JSON livre (chaves a definir); o limite é o do token inteiro, 1024 caracteres na leitura. **O `meta` não leva PII (INV-8)**: nada de e-mail, telefone, nome, documento ou endereço, nem em hash, porque o token viaja em URL e fica em logs, histórico e `Referer`.
+
+- `ts` é epoch em **segundos**, abaixo de 10^10; `Date.now()` em milissegundos é recusado.
+- `aid` e `uid` têm até 128 caracteres de `[A-Za-z0-9._:-]`, começando por letra ou dígito; `"null"`, `"undefined"` e `"-1"` são recusados.
+- `encodeCpToken` devolve `null` quando o `decodeCpToken` recusaria o resultado; quem decora o link (AU-794) registra isso no `Outbound Click`, como no caso dos 2048.
 
 - Spec (contrato com o OneControl): `acquisition-context/conversion-pipeline/cp-token-spec.md` (repo `tech-utua/acquisition-context`).
 - Codec: `packages/browser/src/plugins/conversion-collector/lib/cp-token.ts` (`encodeCpToken`, `decodeCpToken`).
