@@ -54,6 +54,7 @@ type CollectRequestBody = CollectEvent[] // mínimo 1 após flush
 | `timezone` | `string` | |
 | `userAgent` | `string` | |
 | `campaign` | `object` | UTMs (`source`, `medium`, `name`, …) + click-ids (`gclid`, `fbclid`, …) |
+| `onecontrol` | `object` | Opcional. Metadados do clique de e-mail do OneControl (`oc`): `v`, `ch`, `oId`, `pId`, `uId`, `ty`, `cId`, `sId`, `stId`, `tId`. `uId` é dado pessoal. Ver [onecontrol-oc.md](./onecontrol-oc.md) |
 
 ### `properties` — atribuição e ad-tech
 
@@ -140,6 +141,15 @@ function normalize(event: CollectEvent): FlatEvent {
     vertical: props.vertical,
     product: props.product,
     funnel: props.funnel,
+
+    // OneControl (clique de e-mail, opcional; ver onecontrol-oc.md)
+    oc_project_id: ctx.onecontrol?.pId ?? null,
+    oc_user_id: ctx.onecontrol?.uId ?? null, // dado pessoal (LGPD)
+    oc_type: ctx.onecontrol?.ty ?? null, // 'c' campanha, 'j' jornada
+    oc_campaign_id: ctx.onecontrol?.cId ?? null,
+    oc_step_id: ctx.onecontrol?.sId ?? null,
+    oc_template_id: ctx.onecontrol?.stId ?? null,
+    oc_send_id: ctx.onecontrol?.tId ?? null, // tId + uId = um envio
 
     // PII
     email_hash: hashPiiField(traits.email ?? traits.email_hash),

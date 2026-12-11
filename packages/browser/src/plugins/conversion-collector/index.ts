@@ -19,6 +19,15 @@ export {
   restoreCampaignCase,
 } from './enrichment/attribution-case-restore'
 export { fbpEnrichment } from './enrichment/fbp-enrichment'
+export { onecontrolEnrichment } from './enrichment/onecontrol-enrichment'
+export {
+  captureOcFromLocation,
+  getStoredOcMetadata,
+  stripOcFromUrl,
+} from './lib/oc-capture'
+export { decodeOcToken, OC_PARAM } from './lib/oc-token'
+export { OC_INLINE_SNIPPET } from './lib/oc-inline-snippet'
+export type { OcMetadata } from './lib/oc-token'
 export { sessionEnrichment } from './session-enrichment'
 export { conversionConsentEnrichment } from './enrichment/consent-enrichment'
 export { conversionContextEnrichment } from './enrichment/context-enrichment'

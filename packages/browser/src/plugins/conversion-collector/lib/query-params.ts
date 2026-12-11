@@ -1,4 +1,12 @@
+import { OC_PARAM } from './oc-token'
+
 export const QUERY_PARAMS_SESSION_KEY = '__bg_analytics_query_params'
+
+/**
+ * Params que nunca entram em `query_params`: o `oc` do OneControl leva dado
+ * pessoal e é tratado à parte por `onecontrol-enrichment`.
+ */
+const EXCLUDED_QUERY_KEYS: ReadonlySet<string> = new Set([OC_PARAM])
 
 export function parseLocationSearchParams(
   search?: string
@@ -13,7 +21,9 @@ export function parseLocationSearchParams(
   const query = raw.startsWith('?') ? raw.slice(1) : raw
   const usp = new URLSearchParams(query)
   usp.forEach((value, key) => {
-    params[key] = value
+    if (!EXCLUDED_QUERY_KEYS.has(key)) {
+      params[key] = value
+    }
   })
 
   return params

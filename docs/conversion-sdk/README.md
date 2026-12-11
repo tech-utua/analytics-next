@@ -18,6 +18,7 @@ Documentação canônica do SDK browser do Conversion Pipeline. Reflete a implem
 | [event-schema.md](./event-schema.md) | Campos obrigatórios por tipo de evento ad-tech |
 | [page-taxonomy.md](./page-taxonomy.md) | Parser de path (`country`, `vertical`, etc.) |
 | [pii-and-consent.md](./pii-and-consent.md) | Hashing de PII e hooks de consentimento |
+| [onecontrol-oc.md](./onecontrol-oc.md) | Parâmetro `oc` do OneControl (clique de e-mail) e snippet antes do GTM |
 | [migration-rollout.md](./migration-rollout.md) | Rollout e fallback do legado |
 | [../DISTRIBUTING-STATIC-SDK.md](../DISTRIBUTING-STATIC-SDK.md) | Build, deploy same-domain, CI |
 
