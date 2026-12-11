@@ -20,8 +20,20 @@ export const CP_VERSION = 1
 export const CP_MAX_LENGTH = 1024
 
 /**
+ * Teto do `ts` em segundos (10^10 ≈ ano 2286). `Date.now()` em milissegundos
+ * passa disso e é recusado.
+ */
+export const CP_MAX_EPOCH_SECONDS = 1e10
+
+/** Maior `aid` e `uid` aceitos. */
+export const CP_MAX_ID_LENGTH = 128
+
+/**
  * Metadados livres da origem: qualquer objeto JSON. As chaves ainda não estão
  * definidas (08/12); o limite de tamanho é o do token inteiro.
+ *
+ * Sem PII (INV-8): nada de e-mail, telefone, nome, documento ou endereço,
+ * nem em hash. O token viaja em URL e fica em logs, histórico e Referer.
  */
 export type CpMeta = Record<string, unknown>
 
@@ -63,7 +75,32 @@ function isNonEmptyString(value: unknown): value is string {
 }
 
 function isEpochSeconds(value: unknown): value is number {
-  return typeof value === 'number' && Number.isInteger(value) && value > 0
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value > 0 &&
+    value < CP_MAX_EPOCH_SECONDS
+  )
+}
+
+/** Começa por letra ou dígito; só letras, dígitos, `.`, `_`, `:` e `-`. */
+const ID_REGEX = new RegExp(
+  `^[A-Za-z0-9][A-Za-z0-9._:-]{0,${CP_MAX_ID_LENGTH - 1}}$`
+)
+
+/** Valores que aparecem quando quem monta serializa um vazio. */
+const PLACEHOLDER_IDS = new Set(['null', 'undefined', 'nan', 'none'])
+
+/**
+ * `aid`/`uid` plausível: recusa vazio, `"null"`, `"-1"` e afins, e põe teto
+ * de tamanho. O formato exato do `uid` depende de qual id viaja (ver spec).
+ */
+function isId(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    ID_REGEX.test(value) &&
+    !PLACEHOLDER_IDS.has(value.toLowerCase())
+  )
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -73,8 +110,13 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 /**
  * Monta o `_cp` na ordem canônica `v,t,aid,uid,sid,ts,o,meta`.
  * Campos opcionais ausentes ficam de fora.
+ *
+ * Devolve `null` quando o próprio `decodeCpToken` recusaria o resultado
+ * (`uid` vazio, `ts` em milissegundos, token acima de `CP_MAX_LENGTH`...):
+ * quem chama decide o que fazer, em vez de mandar um token que o destino
+ * descarta inteiro e perder `aid` e `sid` sem aviso.
  */
-export function encodeCpToken(token: CpToken): string {
+export function encodeCpToken(token: CpToken): string | null {
   const ordered =
     token.t === 'r'
       ? {
@@ -96,7 +138,8 @@ export function encodeCpToken(token: CpToken): string {
           meta: token.meta,
         }
   // JSON.stringify descarta chaves com valor undefined.
-  return utf8ToBase64Url(JSON.stringify(ordered))
+  const encoded = utf8ToBase64Url(JSON.stringify(ordered))
+  return decodeCpToken(encoded) === null ? null : encoded
 }
 
 /**
@@ -128,9 +171,9 @@ export function decodeCpToken(raw: string | null | undefined): CpToken | null {
   const meta = p.meta as CpMeta | undefined
 
   if (p.t === 'r') {
-    if (!isNonEmptyString(p.aid)) return null
+    if (!isId(p.aid)) return null
     if (!isNonEmptyString(p.sid) || !isValidUuidV4(p.sid)) return null
-    if (p.uid !== undefined && !isNonEmptyString(p.uid)) return null
+    if (p.uid !== undefined && !isId(p.uid)) return null
     const token: CpRedirectToken = {
       v: 1,
       t: 'r',
@@ -147,7 +190,7 @@ export function decodeCpToken(raw: string | null | undefined): CpToken | null {
   if (p.t === 'e') {
     // INV-9: e-mail não carrega navegador.
     if (p.aid !== undefined || p.sid !== undefined) return null
-    if (!isNonEmptyString(p.uid)) return null
+    if (!isId(p.uid)) return null
     const token: CpEmailToken = { v: 1, t: 'e', uid: p.uid, ts: p.ts, o: p.o }
     if (meta !== undefined) token.meta = meta
     return token
