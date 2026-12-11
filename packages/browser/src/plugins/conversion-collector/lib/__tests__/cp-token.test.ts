@@ -45,6 +45,36 @@ describe('encodeCpToken', () => {
   })
 })
 
+describe('encodeCpToken recusa o que o decode descartaria', () => {
+  const redirect: CpToken = {
+    v: 1,
+    t: 'r',
+    aid: '3f8e2b1c-7a4d-4e9f-b6c2-1d5a8e7f9b30',
+    sid: '9c1b7e42-5d3a-4f86-a2e1-6b8d4c0f7a19',
+    ts: 1765209600,
+    o: 'utua.com.br',
+  }
+
+  it.each([
+    ['uid vazio', { ...redirect, uid: '' }],
+    ['uid "null"', { ...redirect, uid: 'null' }],
+    ['ts em milissegundos', { ...redirect, ts: 1765209600000 }],
+    ['aid acima do teto', { ...redirect, aid: 'a'.repeat(129) }],
+    ['sid que não é UUID v4', { ...redirect, sid: 'abc' }],
+    ['meta que estoura o teto', { ...redirect, meta: { x: 'a'.repeat(1024) } }],
+  ] as const)('%s → null', (_name, token) => {
+    expect(encodeCpToken(token as CpToken)).toBeNull()
+  })
+
+  it('todo token que sai do encode é lido pelo decode', () => {
+    for (const v of vectors.valid) {
+      const token = encodeCpToken(v.payload)
+      expect(token).not.toBeNull()
+      expect(decodeCpToken(token)).toEqual(v.payload)
+    }
+  })
+})
+
 describe('decodeCpToken', () => {
   it.each(vectors.valid.map((v) => [v.name, v] as const))(
     'lê o vetor: %s',
@@ -145,7 +175,7 @@ describe('tamanho do link com _cp', () => {
 
   const withCp = (base: string, token: CpToken) => {
     const url = new URL(base)
-    url.searchParams.set(CP_PARAM, encodeCpToken(token))
+    url.searchParams.set(CP_PARAM, encodeCpToken(token)!)
     return url.href
   }
 
@@ -154,8 +184,8 @@ describe('tamanho do link com _cp', () => {
   })
 
   it('pior _cp de cada tipo cabe no teto de leitura', () => {
-    expect(encodeCpToken(worstRedirect).length).toBeLessThan(CP_MAX_LENGTH)
-    expect(encodeCpToken(worstEmail).length).toBeLessThan(CP_MAX_LENGTH)
+    expect(encodeCpToken(worstRedirect)!.length).toBeLessThan(CP_MAX_LENGTH)
+    expect(encodeCpToken(worstEmail)!.length).toBeLessThan(CP_MAX_LENGTH)
   })
 
   it('reconstrói as URLs de referência no tamanho medido', () => {
