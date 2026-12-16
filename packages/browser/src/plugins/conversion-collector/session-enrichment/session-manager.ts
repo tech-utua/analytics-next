@@ -1,4 +1,14 @@
 import { generateUuidV4, isValidUuidV4 } from '../lib/uuid'
+import {
+  ORIGIN_COOKIE,
+  ORIGIN_LS_KEY,
+  evaluateArrivalGuards,
+  originFromArrival,
+  readArrival,
+  readOrigin,
+  serializeOrigin,
+  type SessionOrigin,
+} from './session-origin'
 
 export const SESSION_COOKIE = '_utua_session'
 export const ACTIVITY_COOKIE = '_utua_last_activity'
@@ -26,6 +36,13 @@ export const SESSION_INACTIVITY_MS = 30 * 60 * 1000
  */
 export const SESSION_COOKIE_MAX_AGE_SEC = 45 * 60
 
+/**
+ * The origin only matters while its session lives, and it is bound to the
+ * `sid`, so a stale one is ignored. A day covers any session the inactivity
+ * window lets live without rewriting the cookie on every event.
+ */
+const ORIGIN_COOKIE_MAX_AGE_SEC = 24 * 60 * 60
+
 export interface SessionIdOptions {
   /** Host-supplied session id. Callers are expected to validate it beforehand. */
   custom?: () => string
@@ -42,6 +59,9 @@ let memorySessionId: string | null = null
 let memoryLastActivity = 0
 
 let hostOnlyCookiesCleared = false
+
+/** The arrival guards (G2, G4–G6) run once per document load. */
+let arrivalEvaluated = false
 
 export function getCookie(name: string): string | null {
   if (typeof document === 'undefined') {
@@ -94,7 +114,7 @@ function clearHostOnlyCookies(): void {
   }
   hostOnlyCookiesCleared = true
   try {
-    for (const name of [SESSION_COOKIE, ACTIVITY_COOKIE]) {
+    for (const name of [SESSION_COOKIE, ACTIVITY_COOKIE, ORIGIN_COOKIE]) {
       document.cookie = `${encodeURIComponent(
         name
       )}=; path=/; max-age=0; SameSite=Lax`
@@ -146,6 +166,30 @@ function touchSessionStorage(
   )
   writeLs(SESSION_LS_KEY, sessionId)
   writeLs(ACTIVITY_LS_KEY, String(activityMs))
+}
+
+function writeOrigin(origin: SessionOrigin, cookieDomain?: string): void {
+  const value = serializeOrigin(origin)
+  setCookie(ORIGIN_COOKIE, value, ORIGIN_COOKIE_MAX_AGE_SEC, cookieDomain)
+  writeLs(ORIGIN_LS_KEY, value)
+}
+
+/**
+ * Runs the arrival guards against the live session, once per document load.
+ * Returns `true` when one fired and the session must rotate. A session with no
+ * origin (opened before AU-791, or rotated by G1 mid-page) never rotates here:
+ * it adopts this arrival as its origin when the arrival came from outside.
+ */
+function arrivalRotates(sessionId: string, cookieDomain?: string): boolean {
+  const arrival = readArrival(cookieDomain)
+  const origin = readOrigin(sessionId, getCookie)
+  if (!origin) {
+    if (!arrival.internal) {
+      writeOrigin(originFromArrival(sessionId, arrival), cookieDomain)
+    }
+    return false
+  }
+  return evaluateArrivalGuards(origin, arrival) !== null
 }
 
 /**
@@ -214,6 +258,8 @@ export function getOrCreateSessionId(
   }
 
   const now = Date.now()
+  const firstInLoad = !arrivalEvaluated
+  arrivalEvaluated = true
 
   try {
     const { sessionId: existingId, lastActivity } = readSessionPair()
@@ -221,7 +267,8 @@ export function getOrCreateSessionId(
     if (
       existingId &&
       isValidUuidV4(existingId) &&
-      (lastActivity === 0 || now - lastActivity <= SESSION_INACTIVITY_MS)
+      (lastActivity === 0 || now - lastActivity <= SESSION_INACTIVITY_MS) &&
+      !(firstInLoad && arrivalRotates(existingId, options.cookieDomain))
     ) {
       touchSessionStorage(existingId, now, options.cookieDomain)
       return existingId
@@ -233,6 +280,12 @@ export function getOrCreateSessionId(
   const nextId = generateUuidV4()
   try {
     touchSessionStorage(nextId, now, options.cookieDomain)
+    if (firstInLoad) {
+      writeOrigin(
+        originFromArrival(nextId, readArrival(options.cookieDomain)),
+        options.cookieDomain
+      )
+    }
   } catch {
     // storage unavailable
   }
@@ -250,8 +303,19 @@ export function adoptSessionId(
   cookieDomain?: string
 ): boolean {
   if (!isValidUuidV4(sessionId)) return false
+  // The `_cp` arrival was already decided by G3: the arrival guards (AU-791)
+  // must not rotate the session it just adopted.
+  arrivalEvaluated = true
   try {
     touchSessionStorage(sessionId, Date.now(), cookieDomain)
+    // The adopted session takes its origin from this arrival's URL, unless
+    // this browser already holds the origin of that same session.
+    if (!readOrigin(sessionId, getCookie)) {
+      writeOrigin(
+        originFromArrival(sessionId, readArrival(cookieDomain)),
+        cookieDomain
+      )
+    }
   } catch {
     memorySessionId = sessionId
     memoryLastActivity = Date.now()
@@ -288,4 +352,5 @@ export function resetSessionMemory(): void {
   memorySessionId = null
   memoryLastActivity = 0
   hostOnlyCookiesCleared = false
+  arrivalEvaluated = false
 }
