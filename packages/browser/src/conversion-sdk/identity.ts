@@ -20,14 +20,25 @@ function asNonEmptyString(value: unknown): string | undefined {
  * else SHA-256(trim(lowercase(email))) — no secret, deterministic across devices.
  * Only used as a fallback when the caller does not pass an explicit userId to identify().
  */
-export function deriveUserIdFromTraits(
+/** BGID passado como trait (`bgid`/`bgId`/`BGID`), se houver. */
+export function bgidFromTraits(
   traits: Record<string, unknown>
-): Promise<string | undefined> {
+): string | undefined {
   for (const key of BGID_TRAIT_KEYS) {
     const bgid = asNonEmptyString(traits[key])
     if (bgid) {
-      return Promise.resolve(bgid)
+      return bgid
     }
+  }
+  return undefined
+}
+
+export function deriveUserIdFromTraits(
+  traits: Record<string, unknown>
+): Promise<string | undefined> {
+  const bgid = bgidFromTraits(traits)
+  if (bgid) {
+    return Promise.resolve(bgid)
   }
 
   const rawEmail =

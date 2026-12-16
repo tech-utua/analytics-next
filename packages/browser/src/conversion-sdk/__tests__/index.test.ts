@@ -574,6 +574,16 @@ describe('Conversion SDK public API', () => {
       }
     })
 
+    it('uid só vai quando é BGID: fica de fora se veio do SHA-256 do e-mail', async () => {
+      await identify({ email: 'pessoa@test.com' })
+      const fromEmail = decodeCpToken(decorateUrl('https://utua.fr/p1').cp)
+      expect(fromEmail?.uid).toBeUndefined()
+
+      await identify({ email: 'pessoa@test.com', bgid: 'c'.repeat(64) })
+      const fromTrait = decodeCpToken(decorateUrl('https://utua.fr/p1').cp)
+      expect(fromTrait?.uid).toBe('c'.repeat(64))
+    })
+
     it('decorateUrl antes do SDK carregar devolve sdk_not_ready sem _cp', () => {
       resetAnalyticsSingleton()
       expect(decorateUrl('https://utua.fr/p1?_cp=velho')).toEqual({

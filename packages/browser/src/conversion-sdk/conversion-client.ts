@@ -14,7 +14,11 @@ import {
 import { DEFAULT_INIT_CONFIG } from './config'
 import { conversionGptSlotEventsPlugin } from './gpt-plugin'
 import { lotameAnalytics } from '../plugins/lotame-analytics'
-import { deriveUserIdFromTraits, withOriginMarkers } from './identity'
+import {
+  bgidFromTraits,
+  deriveUserIdFromTraits,
+  withOriginMarkers,
+} from './identity'
 import { loadLeanConversionAnalytics } from './lean-load'
 import { normalizeIdentifyCall, normalizeTrackCall } from './legacy-args'
 import type {
@@ -32,6 +36,33 @@ import { resolveInitConfig } from './write-key-config'
 import type { BatchBuffer } from '../plugins/conversion-collector/batch-buffer'
 
 const CONVERSION_COLLECTOR_PLUGIN = 'Conversion Collector'
+
+/**
+ * `user_id` que pode ir como `uid` no `_cp`: só BGID (D2). Gravado no
+ * `identify` quando o id veio explícito ou do trait BGID; apagado quando o SDK
+ * caiu no SHA-256 do e-mail. Os dois têm 64 hex, então o formato não separa.
+ */
+export const CP_UID_STORAGE_KEY = 'utua_cp_uid'
+
+function readCpUid(): string | undefined {
+  try {
+    return window.localStorage?.getItem(CP_UID_STORAGE_KEY) ?? undefined
+  } catch {
+    return undefined
+  }
+}
+
+function writeCpUid(uid: string | undefined): void {
+  try {
+    if (uid) {
+      window.localStorage?.setItem(CP_UID_STORAGE_KEY, uid)
+    } else {
+      window.localStorage?.removeItem(CP_UID_STORAGE_KEY)
+    }
+  } catch {
+    // storage indisponível: o _cp só sai sem uid
+  }
+}
 
 function currentHref(): string | undefined {
   try {
@@ -194,6 +225,11 @@ export class ConversionClient {
     const trimmedUserId = userId?.trim()
     const resolvedUserId =
       trimmedUserId || (await deriveUserIdFromTraits(taggedTraits))
+    if (typeof window !== 'undefined') {
+      // Só BGID vai como uid no _cp (D2): o id explícito do quiz é o BGID;
+      // o derivado do e-mail não.
+      writeCpUid(trimmedUserId || bgidFromTraits(taggedTraits))
+    }
     if (resolvedUserId) {
       await analytics.identify(resolvedUserId, taggedTraits, options)
       return
@@ -235,7 +271,7 @@ export class ConversionClient {
       const aid = user.anonymousId()
       const result = decorateUrlWithCp(url, {
         aid: typeof aid === 'string' ? aid : '',
-        uid: userId,
+        uid: userId && userId === readCpUid() ? userId : undefined,
         sid: resolveSessionId({
           endpoint: '',
           getSessionId: this.config.getSessionId,
