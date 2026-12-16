@@ -160,7 +160,7 @@ describe('handoffEnrichment', () => {
     await plugin.load(new Context({ type: 'track' }), analytics)
     expect(getOrCreateAnonymousId()).toBe(AID)
 
-    const context = conversionContextEnrichment({})
+    const context = conversionContextEnrichment({ endpoint: '/collector' })
     await context.load(new Context({ type: 'track' }), analytics)
     const ctx = context.track?.(new Context({ type: 'track' })) as Context
     expect(ctx.event.anonymousId).toBe(AID)
