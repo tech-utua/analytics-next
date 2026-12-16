@@ -30,3 +30,19 @@ export function getOrCreateAnonymousId(): string {
     return generateUuidV4()
   }
 }
+
+/**
+ * Grava um `anonymous_id` vindo de fora (o `aid` do `_cp`, AU-793). O
+ * `conversionContextEnrichment` lê esta chave em todo evento e sobrescreve o
+ * `user().anonymousId()`, então adotar só no `user()` não dura. Aceita só UUID
+ * v4; devolve se gravou.
+ */
+export function adoptAnonymousId(id: string): boolean {
+  if (typeof window === 'undefined' || !isValidUuidV4(id)) return false
+  try {
+    window.localStorage?.setItem(ANONYMOUS_ID_KEY, id)
+    return window.localStorage?.getItem(ANONYMOUS_ID_KEY) === id
+  } catch {
+    return false
+  }
+}

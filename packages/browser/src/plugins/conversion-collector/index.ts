@@ -21,6 +21,17 @@ export {
 export { fbpEnrichment } from './enrichment/fbp-enrichment'
 export { onecontrolEnrichment } from './enrichment/onecontrol-enrichment'
 export {
+  handoffEnrichment,
+  emitHandoffArrival,
+} from './enrichment/handoff-enrichment'
+export {
+  captureCpFromLocation,
+  CP_SESSION_WINDOW_MS,
+  HANDOFF_EVENT,
+} from './lib/cp-arrival'
+export type { HandoffContext } from './lib/cp-arrival'
+export { CP_INLINE_SNIPPET } from './lib/cp-inline-snippet'
+export {
   captureOcFromLocation,
   getStoredOcMetadata,
   stripOcFromUrl,

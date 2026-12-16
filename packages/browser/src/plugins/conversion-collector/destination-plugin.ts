@@ -73,7 +73,8 @@ export function conversionCollectorPlugin(
 
   async function deliver(
     ctx: Context,
-    flushImmediately: boolean
+    flushImmediately: boolean,
+    flushOptions?: { keepalive?: boolean }
   ): Promise<Context> {
     if (!analytics) {
       return ctx
@@ -88,7 +89,7 @@ export function conversionCollectorPlugin(
 
     if (flushImmediately) {
       try {
-        await buffer.flush()
+        await buffer.flush(flushOptions)
       } catch (error) {
         const reason = error instanceof Error ? error : new Error(String(error))
         ctx.log('error', 'Conversion collector delivery failed', { reason })
@@ -127,7 +128,8 @@ export function conversionCollectorPlugin(
     track: (ctx) => deliver(ctx, false),
     page: (ctx) => deliver(ctx, false),
     screen: (ctx) => deliver(ctx, false),
-    identify: (ctx) => deliver(ctx, true),
+    // keepalive: identify often runs right before a redirect (quiz → P1).
+    identify: (ctx) => deliver(ctx, true, { keepalive: true }),
     alias: (ctx) => Promise.resolve(ctx),
     group: (ctx) => Promise.resolve(ctx),
   }

@@ -18,7 +18,10 @@ import { getOrCreateSessionId } from './session-manager'
  * site. This function must never throw.
  */
 export function resolveSessionId(
-  settings: ConversionCollectorSettings,
+  settings: Pick<
+    ConversionCollectorSettings,
+    'getSessionId' | 'sessionCookieDomain'
+  >,
   onInvalidOverride?: (received: string) => void
 ): string {
   try {
