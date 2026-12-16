@@ -9,13 +9,14 @@ import { OC_RAW_SESSION_KEY, getStoredOcMetadata } from '../lib/oc-capture'
  * que continua no session manager. A primeira que disparar abre sessão nova:
  *
  * - G2: `oc` de e-mail com disparo (`tId`) diferente do que abriu a sessão
- * - G4: click id diferente do guardado (cru, sem mexer na caixa, D14)
+ * - G4: click id diferente do guardado, comparado em minúsculas (D23)
  * - G5: `utm_source`/`utm_medium`/`utm_campaign` normalizados diferentes
- * - G6: host do referrer externo diferente do que abriu a sessão
+ * - G6: domínio registrável do referrer externo diferente do que abriu a
+ *   sessão; referrers de anúncio da mesma visita não contam (A9/D23)
  *
- * G4–G6 só rodam com referrer externo ou ausente (D17): navegação interna
- * nunca gira. Valor vazio na chegada nunca gira. A G3 (`_cp` do quiz) fica na
- * leitura do `_cp` (AU-793).
+ * G4–G6 só rodam com referrer externo ou ausente (D17). Interno = mesmo site
+ * ou domínio nosso (A9/D23): navegação interna nunca gira. Valor vazio na
+ * chegada nunca gira. A G3 (`_cp` do quiz) fica na leitura do `_cp` (AU-793).
  */
 
 export const ORIGIN_COOKIE = '_utua_session_origin'
@@ -32,26 +33,51 @@ export const CLICK_ID_PARAMS = [
 
 export type ArrivalGuard = 'G2' | 'G4' | 'G5' | 'G6'
 
-/** O que abriu a sessão. Fica ligado ao `sid` para nunca valer para outra. */
+/** Domínios nossos além do próprio site (A9). `utua.*` vale para todo TLD. */
+const LINKED_DOMAINS = ['ravenfind.com', 'emufind.com']
+const LINKED_PREFIX = 'utua.'
+
+/** Anúncio e interstitial da mesma visita: a G6 não gira por eles (A9). */
+const AD_REFERRER_DOMAINS = ['googlesyndication.com', 'doubleclick.net']
+
+/** Segundos níveis comuns sob TLD de país (`com.br`, `co.uk`, `com.mx`). */
+const SECOND_LEVELS = ['com', 'net', 'org', 'gov', 'edu', 'co', 'ac']
+
+/**
+ * O que abriu a sessão. Fica ligado ao `sid` para nunca valer para outra.
+ * UTM e click id vão como hash curto: o cookie fica pequeno e não expõe o
+ * click id.
+ */
 export interface SessionOrigin {
   sid: string
-  /** `source|medium|campaign` em minúsculas e sem espaços nas pontas. */
+  /** Hash de `source|medium|campaign` em minúsculas e sem espaços. */
   utm?: string
-  /** `nome=valor` do click id, cru. */
+  /** Hash de `nome=valor` do click id em minúsculas. */
   clickId?: string
-  /** Host do referrer externo, sem `www.`. */
+  /** Domínio registrável do referrer externo. */
   referrer?: string
   /** `tId` do `oc` do e-mail. */
   tId?: string
 }
 
+/** Valores da chegada já no formato da origem (hash e domínio registrável). */
 export interface Arrival {
   utm?: string
   clickId?: string
   referrer?: string
   tId?: string
-  /** Referrer do mesmo site: G4–G6 não rodam. */
+  /** Referrer do mesmo site ou de domínio nosso: G4–G6 não rodam. */
   internal: boolean
+}
+
+/** FNV-1a 32 bits em base 36: curto e estável, só para comparar. */
+export function shortHash(value: string): string {
+  let hash = 0x811c9dc5
+  for (let i = 0; i < value.length; i++) {
+    hash ^= value.charCodeAt(i)
+    hash = Math.imul(hash, 0x01000193)
+  }
+  return (hash >>> 0).toString(36)
 }
 
 function stripWww(host: string): string {
@@ -59,36 +85,51 @@ function stripWww(host: string): string {
 }
 
 /**
- * Mesmo site: mesmo host (sem `www.`) ou, com `cookieDomain`, os dois hosts
- * dentro dele. Sem `cookieDomain` não dá para saber o domínio registrável sem
- * a lista de sufixos públicos, então `chat.utua.com.br` → `utua.com.br` só
- * conta como interno quando o site configura `sessionCookieDomain`.
+ * Domínio registrável aproximado, sem a lista de sufixos públicos: os dois
+ * últimos rótulos, ou três sob TLD de país com segundo nível comum
+ * (`l.facebook.com` → `facebook.com`, `chat.utua.com.br` → `utua.com.br`).
  */
-export function isSameSite(
-  hostA: string,
-  hostB: string,
+export function registrableDomain(host: string): string {
+  const labels = stripWww(host).split('.')
+  if (labels.length <= 2) return labels.join('.')
+  const tld = labels[labels.length - 1]
+  const sld = labels[labels.length - 2]
+  const take = tld.length === 2 && SECOND_LEVELS.includes(sld) ? 3 : 2
+  return labels.slice(-take).join('.')
+}
+
+function isLinkedDomain(host: string): boolean {
+  const domain = registrableDomain(host)
+  return domain.startsWith(LINKED_PREFIX) || LINKED_DOMAINS.includes(domain)
+}
+
+/**
+ * Referrer interno (A9/D23): do mesmo site ou de um domínio nosso. O site é o
+ * `cookieDomain` configurado ou, sem ele, o host da página sem `www.`; os
+ * subdomínios dele são internos.
+ */
+export function isInternalReferrer(
+  referrerHost: string,
+  pageHost: string,
   cookieDomain?: string
 ): boolean {
-  const a = stripWww(hostA)
-  const b = stripWww(hostB)
-  if (a === b) return true
-  if (!cookieDomain) return false
-  const base = stripWww(cookieDomain.replace(/^\./, ''))
-  const inBase = (host: string) => host === base || host.endsWith(`.${base}`)
-  return inBase(a) && inBase(b)
+  const ref = stripWww(referrerHost)
+  const base = stripWww((cookieDomain ?? pageHost).replace(/^\./, ''))
+  if (ref === base || ref.endsWith(`.${base}`)) return true
+  return isLinkedDomain(ref)
 }
 
 function readUtm(params: URLSearchParams): string | undefined {
   const parts = ['utm_source', 'utm_medium', 'utm_campaign'].map((key) =>
     (params.get(key) ?? '').trim().toLowerCase()
   )
-  return parts.some(Boolean) ? parts.join('|') : undefined
+  return parts.some(Boolean) ? shortHash(parts.join('|')) : undefined
 }
 
 function readClickId(params: URLSearchParams): string | undefined {
   for (const name of CLICK_ID_PARAMS) {
     const value = params.get(name)
-    if (value) return `${name}=${value}`
+    if (value) return shortHash(`${name}=${value}`.toLowerCase())
   }
   return undefined
 }
@@ -129,12 +170,17 @@ export function readArrival(cookieDomain?: string): Arrival {
   const referrerHost = document.referrer ? hostOf(document.referrer) : undefined
   const internal =
     referrerHost !== undefined &&
-    isSameSite(referrerHost, window.location.hostname, cookieDomain)
+    isInternalReferrer(referrerHost, window.location.hostname, cookieDomain)
+  const referrerDomain =
+    referrerHost && !internal ? registrableDomain(referrerHost) : undefined
 
   return {
     utm: readUtm(params),
     clickId: readClickId(params),
-    referrer: referrerHost && !internal ? stripWww(referrerHost) : undefined,
+    referrer:
+      referrerDomain && !AD_REFERRER_DOMAINS.includes(referrerDomain)
+        ? referrerDomain
+        : undefined,
     tId: readOcTId(params),
     internal,
   }

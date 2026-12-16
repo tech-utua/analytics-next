@@ -12,7 +12,9 @@ import {
   ORIGIN_COOKIE,
   ORIGIN_LS_KEY,
   evaluateArrivalGuards,
-  isSameSite,
+  isInternalReferrer,
+  registrableDomain,
+  shortHash,
 } from '../session-origin'
 
 const referrerDescriptor = Object.getOwnPropertyDescriptor(
@@ -71,11 +73,11 @@ describe('guardas de chegada (AU-791)', () => {
     expect(getOrCreateSessionId()).not.toBe(first)
   })
 
-  it('G4: compara o click id cru, com a caixa (D14)', () => {
+  it('G4: compara o click id em minúsculas (D23)', () => {
     arrive(AD, EXTERNAL)
     const first = getOrCreateSessionId()
     arrive(AD.replace('AbC', 'abc'), EXTERNAL)
-    expect(getOrCreateSessionId()).not.toBe(first)
+    expect(getOrCreateSessionId()).toBe(first)
   })
 
   it('G5: outra campanha abre sessão nova (jornada 4)', () => {
@@ -102,6 +104,31 @@ describe('guardas de chegada (AU-791)', () => {
     expect(getOrCreateSessionId()).toBe(first)
     arrive('', 'https://www.bing.com/')
     expect(getOrCreateSessionId()).not.toBe(first)
+  })
+
+  it('G6: compara o domínio registrável do referrer', () => {
+    arrive('', 'https://l.facebook.com/')
+    const first = getOrCreateSessionId()
+    arrive('', 'https://m.facebook.com/')
+    expect(getOrCreateSessionId()).toBe(first)
+  })
+
+  it('G6: referrer de anúncio da mesma visita não gira (A9)', () => {
+    arrive('', 'https://www.google.com/')
+    const first = getOrCreateSessionId()
+    arrive('', 'https://tpc.googlesyndication.com/')
+    expect(getOrCreateSessionId()).toBe(first)
+    arrive('', 'https://ad.doubleclick.net/')
+    expect(getOrCreateSessionId()).toBe(first)
+  })
+
+  it('domínio nosso é interno: o salto do quiz não gira (A9)', () => {
+    arrive(AD, EXTERNAL)
+    const first = getOrCreateSessionId()
+    arrive('?utm_source=quiz&gclid=Z', 'https://quiz.ravenfind.com/')
+    expect(getOrCreateSessionId()).toBe(first)
+    arrive('?utm_source=quiz', 'https://utua.es/')
+    expect(getOrCreateSessionId()).toBe(first)
   })
 
   it('navegação interna nunca gira, mesmo com UTM e click id novos (D17)', () => {
@@ -167,9 +194,9 @@ describe('guardas de chegada (AU-791)', () => {
     const sid = getOrCreateSessionId()
     expect(JSON.parse(window.localStorage.getItem(ORIGIN_LS_KEY)!)).toEqual({
       sid,
-      utm: 'fb|cpc|x',
-      clickId: 'fbclid=AbC',
-      referrer: 'l.facebook.com',
+      utm: shortHash('fb|cpc|x'),
+      clickId: shortHash('fbclid=abc'),
+      referrer: 'facebook.com',
     })
   })
 
@@ -181,12 +208,23 @@ describe('guardas de chegada (AU-791)', () => {
     expect(getOrCreateSessionId()).toBe(sid)
   })
 
+  it('sessão adotada pelo _cp leva a origem da URL de chegada', () => {
+    const sid = '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b'
+    arrive(AD, 'https://quiz.ravenfind.com/')
+    expect(adoptSessionId(sid)).toBe(true)
+    expect(JSON.parse(window.localStorage.getItem(ORIGIN_LS_KEY)!)).toEqual({
+      sid,
+      utm: shortHash('fb|cpc|x'),
+      clickId: shortHash('fbclid=abc'),
+    })
+  })
+
   it('sessão aberta pelo _cp fora da janela grava a origem da chegada', () => {
     arrive(AD, EXTERNAL)
     const sid = startNewSession()
     expect(
       JSON.parse(window.localStorage.getItem(ORIGIN_LS_KEY)!)
-    ).toMatchObject({ sid, utm: 'fb|cpc|x' })
+    ).toMatchObject({ sid, utm: shortHash('fb|cpc|x') })
     expect(getOrCreateSessionId()).toBe(sid)
   })
 })
@@ -228,18 +266,35 @@ describe('evaluateArrivalGuards', () => {
   })
 })
 
-describe('isSameSite', () => {
-  it('ignora www', () => {
-    expect(isSameSite('www.utua.com.br', 'utua.com.br')).toBe(true)
+describe('isInternalReferrer', () => {
+  it('ignora www e aceita subdomínio do site', () => {
+    expect(isInternalReferrer('www.site.es', 'site.es')).toBe(true)
+    expect(isInternalReferrer('chat.site.es', 'site.es')).toBe(true)
   })
 
-  it('subdomínio só é interno com cookieDomain', () => {
-    expect(isSameSite('chat.utua.com.br', 'utua.com.br')).toBe(false)
-    expect(isSameSite('chat.utua.com.br', 'utua.com.br', '.utua.com.br')).toBe(
-      true
-    )
-    expect(isSameSite('outro.com.br', 'utua.com.br', '.utua.com.br')).toBe(
-      false
-    )
+  it('usa o cookieDomain como site quando configurado', () => {
+    expect(isInternalReferrer('site.com.br', 'chat.site.com.br')).toBe(false)
+    expect(
+      isInternalReferrer('site.com.br', 'chat.site.com.br', '.site.com.br')
+    ).toBe(true)
+    expect(
+      isInternalReferrer('outro.com.br', 'site.com.br', '.site.com.br')
+    ).toBe(false)
+  })
+
+  it('domínios nossos são internos (A9)', () => {
+    expect(isInternalReferrer('utua.com.br', 'site.es')).toBe(true)
+    expect(isInternalReferrer('chat.utua.africa', 'site.es')).toBe(true)
+    expect(isInternalReferrer('quiz.emufind.com', 'site.es')).toBe(true)
+    expect(isInternalReferrer('notutua.com', 'site.es')).toBe(false)
+  })
+})
+
+describe('registrableDomain', () => {
+  it('pega dois rótulos, ou três sob TLD de país com segundo nível comum', () => {
+    expect(registrableDomain('l.facebook.com')).toBe('facebook.com')
+    expect(registrableDomain('www.google.com.br')).toBe('google.com.br')
+    expect(registrableDomain('a.b.co.uk')).toBe('b.co.uk')
+    expect(registrableDomain('chat.utua.es')).toBe('utua.es')
   })
 })

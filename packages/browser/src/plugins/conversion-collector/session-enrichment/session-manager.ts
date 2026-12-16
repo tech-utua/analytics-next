@@ -308,6 +308,14 @@ export function adoptSessionId(
   arrivalEvaluated = true
   try {
     touchSessionStorage(sessionId, Date.now(), cookieDomain)
+    // The adopted session takes its origin from this arrival's URL, unless
+    // this browser already holds the origin of that same session.
+    if (!readOrigin(sessionId, getCookie)) {
+      writeOrigin(
+        originFromArrival(sessionId, readArrival(cookieDomain)),
+        cookieDomain
+      )
+    }
   } catch {
     memorySessionId = sessionId
     memoryLastActivity = Date.now()
@@ -323,14 +331,6 @@ export function adoptSessionId(
 export function startNewSession(cookieDomain?: string): string {
   const nextId = generateUuidV4()
   adoptSessionId(nextId, cookieDomain)
-  try {
-    writeOrigin(
-      originFromArrival(nextId, readArrival(cookieDomain)),
-      cookieDomain
-    )
-  } catch {
-    // storage unavailable
-  }
   return nextId
 }
 
