@@ -13,7 +13,6 @@ import {
   HANDOFF_EVENT,
   resetCpArrivalMemory,
 } from '../../lib/cp-arrival'
-import { getOrCreateAnonymousId } from '../../lib/session'
 import { conversionContextEnrichment } from '../context-enrichment'
 import {
   getCurrentSessionId,
@@ -149,6 +148,8 @@ describe('handoffEnrichment', () => {
   })
 
   it('o aid adotado sobrevive ao contextEnrichment do primeiro evento', async () => {
+    // AU-792 (D-6): o contextEnrichment não troca mais o anonymousId pela
+    // chave paralela `utua_anonymous_id`, que nem existe mais.
     window.localStorage.setItem(
       'utua_anonymous_id',
       '0b6f2d7e-1c3a-4b5d-8e9f-a1b2c3d4e5f6'
@@ -158,18 +159,18 @@ describe('handoffEnrichment', () => {
     const stored = { id: null, anon: 'local-anon' }
     const { analytics } = fakeAnalytics(stored)
     await plugin.load(new Context({ type: 'track' }), analytics)
-    expect(getOrCreateAnonymousId()).toBe(AID)
+    expect(stored.anon).toBe(AID)
 
     const context = conversionContextEnrichment({ endpoint: '/collector' })
     await context.load(new Context({ type: 'track' }), analytics)
-    const ctx = context.track?.(new Context({ type: 'track' })) as Context
+    const event = new Context({ type: 'track', anonymousId: AID })
+    const ctx = context.track?.(event) as Context
     expect(ctx.event.anonymousId).toBe(AID)
     expect(stored.anon).toBe(AID)
   })
 
   it('aid fora de UUID v4 não é adotado', async () => {
     const local = '0b6f2d7e-1c3a-4b5d-8e9f-a1b2c3d4e5f6'
-    window.localStorage.setItem('utua_anonymous_id', local)
     const bad = encodeCpToken({
       v: 1,
       t: 'r',
@@ -183,7 +184,6 @@ describe('handoffEnrichment', () => {
     const stored = { id: null, anon: local }
     const { analytics } = fakeAnalytics(stored)
     await plugin.load(new Context({ type: 'track' }), analytics)
-    expect(getOrCreateAnonymousId()).toBe(local)
     expect(stored.anon).toBe(local)
   })
 

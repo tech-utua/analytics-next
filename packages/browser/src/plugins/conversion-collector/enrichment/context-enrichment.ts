@@ -3,7 +3,6 @@ import { Analytics } from '../../../core/analytics'
 import { Context } from '../../../core/context'
 import { Plugin } from '../../../core/plugin'
 import { resolveContext } from '../lib/resolve-context'
-import { getOrCreateAnonymousId } from '../lib/session'
 import { resolveSessionId } from '../session-enrichment/resolve-session-id'
 import type { ConversionCollectorSettings } from '../types'
 
@@ -16,12 +15,6 @@ export function conversionContextEnrichment(
     if (!analytics) {
       return ctx
     }
-
-    const bgAnonymousId = getOrCreateAnonymousId()
-    if (analytics.user().anonymousId() !== bgAnonymousId) {
-      analytics.user().anonymousId(bgAnonymousId)
-    }
-    ctx.updateEvent('anonymousId', bgAnonymousId)
 
     const sessionId = resolveSessionId(settings, (received) =>
       ctx.log('warn', 'getSessionId returned an invalid session id', {

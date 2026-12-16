@@ -13,7 +13,7 @@ import {
   storeSessionHandoff,
 } from '../lib/cp-arrival'
 import { CP_PARAM } from '../lib/cp-token'
-import { adoptAnonymousId } from '../lib/session'
+import { isValidUuidV4 } from '../lib/uuid'
 import { scrubParamFromPage, scrubParamFromProperties } from '../lib/url-param'
 import {
   adoptSessionId,
@@ -59,7 +59,7 @@ function openArrivalSession(
  * `anonymous_id` quando o `uid` muda (`core/user/index.ts`), e em seguida o
  * `aid` da origem entra no lugar: o `anonymous_id` guardado neste navegador
  * nunca fica ligado a outro `uid` (INV-13). `aid` fora de UUID v4 não é
- * adotado: o `utua_anonymous_id` só aceita v4.
+ * adotado (regra do collector).
  */
 function adoptIdentity(analytics: Analytics, arrival: CpArrival): void {
   const user = analytics.user()
@@ -71,11 +71,7 @@ function adoptIdentity(analytics: Analytics, arrival: CpArrival): void {
     (uid !== undefined && uid !== user.id()) || aid !== user.anonymousId()
   if (changesPerson) user.traits(null)
   if (uid !== undefined) user.id(uid)
-  // O `conversionContextEnrichment` lê o `utua_anonymous_id` em todo evento:
-  // o `aid` precisa entrar lá, senão o primeiro evento já o troca de volta.
-  if (adoptAnonymousId(aid)) {
-    user.anonymousId(aid)
-  }
+  if (isValidUuidV4(aid)) user.anonymousId(aid)
 }
 
 /**
