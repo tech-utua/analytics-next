@@ -8,6 +8,7 @@ import {
 import { DEFAULT_INIT_CONFIG } from './config'
 import { conversionGptSlotEventsPlugin } from './gpt-plugin'
 import { lotameAnalytics } from '../plugins/lotame-analytics'
+import { emitHandoffArrival } from '../plugins/conversion-collector/enrichment/handoff-enrichment'
 import { deriveUserIdFromTraits, withOriginMarkers } from './identity'
 import { loadLeanConversionAnalytics } from './lean-load'
 import { normalizeIdentifyCall, normalizeTrackCall } from './legacy-args'
@@ -118,6 +119,10 @@ export class ConversionClient {
 
     this.analytics = analytics
     this.collectorBuffer = resolveCollectorBuffer(analytics)
+    // Depois dos plugins: o evento sai com a identidade adotada do `_cp`.
+    void emitHandoffArrival(analytics).catch((error) =>
+      this.config.onError?.(error)
+    )
     return analytics
   }
 

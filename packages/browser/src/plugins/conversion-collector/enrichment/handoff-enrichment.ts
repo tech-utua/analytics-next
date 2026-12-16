@@ -1,0 +1,140 @@
+import { PluginType } from '@segment/analytics-core'
+import type { Analytics } from '../../../core/analytics'
+import { Context } from '../../../core/context'
+import { Plugin } from '../../../core/plugin'
+import {
+  CpArrival,
+  HANDOFF_EVENT,
+  consumeCapturedCp,
+  getSessionHandoff,
+  resolveCpArrival,
+  storeSessionHandoff,
+} from '../lib/cp-arrival'
+import { CP_PARAM } from '../lib/cp-token'
+import { scrubParamFromPage, scrubParamFromProperties } from '../lib/url-param'
+import {
+  adoptSessionId,
+  startNewSession,
+} from '../session-enrichment/session-manager'
+import type { ConversionCollectorSettings } from '../types'
+
+/** Chegada ainda não anunciada pelo evento `handoff_in`. */
+let pendingArrival: CpArrival | null = null
+
+/**
+ * Decide a sessão da chegada antes do primeiro evento: dentro da janela (G3)
+ * adota o `sid` da origem; fora dela, ou com `sid` recusado, abre uma nova.
+ */
+function openArrivalSession(
+  arrival: CpArrival,
+  cookieDomain: string | undefined
+): string {
+  if (
+    arrival.continuesSession &&
+    adoptSessionId(arrival.token.sid, cookieDomain)
+  ) {
+    return arrival.token.sid
+  }
+  return startNewSession(cookieDomain)
+}
+
+/**
+ * Adota a identidade do token. `user.id()` do upstream zera o
+ * `anonymous_id` quando o `uid` muda (`core/user/index.ts`), e em seguida o
+ * `aid` da origem entra no lugar: o `anonymous_id` guardado neste navegador
+ * nunca fica ligado a outro `uid` (INV-13).
+ */
+function adoptIdentity(analytics: Analytics, arrival: CpArrival): void {
+  const user = analytics.user()
+  if (arrival.token.uid !== undefined) user.id(arrival.token.uid)
+  user.anonymousId(arrival.token.aid)
+}
+
+/**
+ * Chegada pelo `_cp` (AU-793).
+ *
+ * Na criação: lê o `_cp` capturado, tira da URL e decide a sessão (G3). Na
+ * carga: adota `aid` e `uid`. Em cada evento da sessão aberta pelo token: põe
+ * `context.handoff` e `context.identity.source = "handoff"` (campos opcionais
+ * lidos pelo worker) e limpa o `_cp` de URLs já copiadas. O token bruto nunca
+ * vai no evento. Token ilegível é ignorado (INV-5).
+ *
+ * Registrar depois de `sessionEnrichment`: lê o `context.sessionId` do evento.
+ */
+export function handoffEnrichment(
+  settings: Pick<ConversionCollectorSettings, 'sessionCookieDomain'> = {}
+): Plugin {
+  const arrival = resolveCpArrival(consumeCapturedCp())
+  if (arrival) {
+    const sid = openArrivalSession(arrival, settings.sessionCookieDomain)
+    storeSessionHandoff(sid, arrival.handoff)
+    pendingArrival = arrival
+  }
+
+  const enrich = (ctx: Context): Context => {
+    const evtCtx = (ctx.event.context ?? {}) as Record<string, unknown>
+    const page = evtCtx.page as Record<string, unknown> | undefined
+    const cleanPage = scrubParamFromPage(page, CP_PARAM)
+    const handoff = getSessionHandoff(evtCtx.sessionId as string | undefined)
+
+    if (handoff || cleanPage !== page) {
+      const next: Record<string, unknown> = { ...evtCtx }
+      if (cleanPage !== page) next.page = cleanPage
+      if (handoff) {
+        next.handoff = { ...handoff }
+        next.identity = {
+          ...(evtCtx.identity as Record<string, unknown> | undefined),
+          source: 'handoff',
+        }
+      }
+      ctx.updateEvent('context', next)
+    }
+
+    const properties = ctx.event.properties as
+      | Record<string, unknown>
+      | undefined
+    if (properties) {
+      const cleanProps = scrubParamFromProperties(properties, CP_PARAM)
+      if (cleanProps !== properties) ctx.updateEvent('properties', cleanProps)
+    }
+
+    return ctx
+  }
+
+  return {
+    name: 'handoff-enrichment',
+    type: 'enrichment' as PluginType,
+    version: '0.1.0',
+    isLoaded: () => true,
+    load: (_ctx: Context, analytics: Analytics) => {
+      if (arrival) adoptIdentity(analytics, arrival)
+      return Promise.resolve()
+    },
+    track: enrich,
+    identify: enrich,
+    page: enrich,
+    screen: enrich,
+    alias: enrich,
+    group: enrich,
+  }
+}
+
+/**
+ * Manda o evento `handoff_in` uma vez por chegada. Chamar depois que todos
+ * os plugins carregaram, para o evento sair com a identidade adotada.
+ */
+export async function emitHandoffArrival(analytics: Analytics): Promise<void> {
+  const arrival = pendingArrival
+  if (!arrival) return
+  pendingArrival = null
+  await analytics.track(HANDOFF_EVENT, {
+    handoff_from: arrival.handoff.from,
+    handoff_age_ms: arrival.handoff.age_ms,
+    continued_session: arrival.continuesSession,
+  })
+}
+
+/** Test-only. */
+export function resetHandoffArrival(): void {
+  pendingArrival = null
+}

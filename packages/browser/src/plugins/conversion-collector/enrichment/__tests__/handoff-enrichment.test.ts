@@ -1,0 +1,197 @@
+import { Context } from '../../../../core/context'
+import type { Analytics } from '../../../../core/analytics'
+import {
+  emitHandoffArrival,
+  handoffEnrichment,
+  resetHandoffArrival,
+} from '../handoff-enrichment'
+import { encodeCpToken } from '../../lib/cp-token'
+import { HANDOFF_EVENT, resetCpArrivalMemory } from '../../lib/cp-arrival'
+import {
+  getCurrentSessionId,
+  getOrCreateSessionId,
+  resetSessionMemory,
+} from '../../session-enrichment/session-manager'
+
+const AID = '3f8e2b1c-7a4d-4e9f-b6c2-1d5a8e7f9b30'
+const SID = '9c1b7e42-5d3a-4f86-a2e1-6b8d4c0f7a19'
+
+function token(tsSeconds: number, uid?: string): string {
+  return encodeCpToken({
+    v: 1,
+    t: 'r',
+    aid: AID,
+    ...(uid ? { uid } : {}),
+    sid: SID,
+    ts: tsSeconds,
+    o: 'quiz.utua.com.br',
+  } as never)!
+}
+
+const nowSeconds = () => Math.floor(Date.now() / 1000)
+
+/** Usuário fake com a mesma regra do upstream: id novo zera o anonymousId. */
+function fakeAnalytics(stored: { id: string | null; anon: string | null }) {
+  const user = {
+    id: jest.fn((id?: string | null) => {
+      if (id !== undefined) {
+        if (id !== stored.id && stored.id !== null && id !== null) {
+          stored.anon = null
+        }
+        stored.id = id
+      }
+      return stored.id
+    }),
+    anonymousId: jest.fn((id?: string | null) => {
+      if (id !== undefined) stored.anon = id
+      return stored.anon
+    }),
+  }
+  const track = jest.fn(() => Promise.resolve())
+  return {
+    analytics: { user: () => user, track } as unknown as Analytics,
+    user,
+    track,
+  }
+}
+
+function clearCookies(): void {
+  for (const name of ['_utua_session', '_utua_last_activity']) {
+    document.cookie = `${name}=; path=/; max-age=0; SameSite=Lax`
+  }
+}
+
+function runPage(
+  plugin: ReturnType<typeof handoffEnrichment>,
+  context: Record<string, unknown>,
+  properties?: Record<string, unknown>
+) {
+  const ctx = new Context({
+    type: 'page',
+    context: context as Context['event']['context'],
+    ...(properties ? { properties } : {}),
+  })
+  return (plugin.page?.(ctx) as Context).event
+}
+
+beforeEach(() => {
+  clearCookies()
+  window.localStorage.clear()
+  window.sessionStorage.clear()
+  window.history.replaceState(null, '', '/')
+  resetSessionMemory()
+  resetCpArrivalMemory()
+  resetHandoffArrival()
+})
+
+describe('handoffEnrichment', () => {
+  it('redirect em até 2 min continua a sessão da origem', () => {
+    getOrCreateSessionId()
+    window.history.replaceState(null, '', `/p1?_cp=${token(nowSeconds())}`)
+    handoffEnrichment()
+    expect(window.location.search).toBe('')
+    expect(getCurrentSessionId()).toBe(SID)
+  })
+
+  it('redirect acima de 2 min abre sessão nova e mantém aid e uid', async () => {
+    window.history.replaceState(
+      null,
+      '',
+      `/p1?_cp=${token(nowSeconds() - 600, 'BG1')}`
+    )
+    const plugin = handoffEnrichment()
+    const sid = getCurrentSessionId()
+    expect(sid).toBeDefined()
+    expect(sid).not.toBe(SID)
+
+    const stored = { id: null, anon: 'local-anon' }
+    const { analytics } = fakeAnalytics(stored)
+    await plugin.load(new Context({ type: 'track' }), analytics)
+    expect(stored).toEqual({ id: 'BG1', anon: AID })
+  })
+
+  it('INV-13: uid diferente do guardado não deixa o anonymous_id local ligado', async () => {
+    window.history.replaceState(
+      null,
+      '',
+      `/p1?_cp=${token(nowSeconds(), 'BG2')}`
+    )
+    const plugin = handoffEnrichment()
+    const stored = { id: 'BG1', anon: 'anon-do-BG1' }
+    const { analytics, user } = fakeAnalytics(stored)
+    await plugin.load(new Context({ type: 'track' }), analytics)
+    expect(user.id).toHaveBeenCalledWith('BG2')
+    expect(stored).toEqual({ id: 'BG2', anon: AID })
+  })
+
+  it('põe context.handoff e identity.source nos eventos da sessão', () => {
+    window.history.replaceState(null, '', `/p1?_cp=${token(nowSeconds())}`)
+    const plugin = handoffEnrichment()
+    const event = runPage(plugin, { sessionId: SID, page: { path: '/p1' } })
+    expect(event.context?.identity).toEqual({ source: 'handoff' })
+    expect(event.context?.handoff).toMatchObject({
+      v: 1,
+      type: 'redirect',
+      from: 'quiz.utua.com.br',
+    })
+  })
+
+  it('não marca eventos de outra sessão', () => {
+    window.history.replaceState(null, '', `/p1?_cp=${token(nowSeconds())}`)
+    const plugin = handoffEnrichment()
+    const event = runPage(plugin, {
+      sessionId: '1b4e28ba-2fa1-41d2-883f-0016d3cca427',
+    })
+    expect(event.context?.handoff).toBeUndefined()
+    expect(event.context?.identity).toBeUndefined()
+  })
+
+  it('o token bruto não vai no evento', () => {
+    const raw = token(nowSeconds())
+    window.history.replaceState(null, '', `/p1?_cp=${raw}`)
+    const plugin = handoffEnrichment()
+    const event = runPage(
+      plugin,
+      {
+        sessionId: SID,
+        page: {
+          url: `https://utua.com.br/p1?a=1&_cp=${raw}`,
+          search: `?_cp=${raw}`,
+        },
+      },
+      { query_params: { a: '1', _cp: raw } }
+    )
+    expect(JSON.stringify(event)).not.toContain(raw)
+    expect(event.properties).toEqual({ query_params: { a: '1' } })
+  })
+
+  it('INV-5: _cp ilegível não muda sessão nem identidade', async () => {
+    const current = getOrCreateSessionId()
+    window.history.replaceState(null, '', '/p1?_cp=lixo')
+    const plugin = handoffEnrichment()
+    expect(window.location.search).toBe('')
+    expect(getCurrentSessionId()).toBe(current)
+    const stored = { id: 'BG1', anon: 'a1' }
+    const { analytics, track } = fakeAnalytics(stored)
+    await plugin.load(new Context({ type: 'track' }), analytics)
+    await emitHandoffArrival(analytics)
+    expect(stored).toEqual({ id: 'BG1', anon: 'a1' })
+    expect(track).not.toHaveBeenCalled()
+  })
+
+  it('manda o evento de chegada uma vez', async () => {
+    window.history.replaceState(null, '', `/p1?_cp=${token(nowSeconds())}`)
+    handoffEnrichment()
+    const { analytics, track } = fakeAnalytics({ id: null, anon: null })
+    await emitHandoffArrival(analytics)
+    await emitHandoffArrival(analytics)
+    expect(track).toHaveBeenCalledTimes(1)
+    expect(track).toHaveBeenCalledWith(
+      HANDOFF_EVENT,
+      expect.objectContaining({
+        handoff_from: 'quiz.utua.com.br',
+        continued_session: true,
+      })
+    )
+  })
+})
