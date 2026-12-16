@@ -52,6 +52,8 @@ describe('Conversion Collector plugin', () => {
     expect(url).toBe(COLLECTOR_ENDPOINT)
     expect(init.method).toBe('POST')
     expect(init.headers).toMatchObject({ 'Content-Type': 'application/json' })
+    // identify can run right before a redirect: the request must outlive the page.
+    expect(init.keepalive).toBe(true)
 
     const body = JSON.parse(String(init.body)) as Array<{
       type: string

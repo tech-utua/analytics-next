@@ -1,6 +1,9 @@
 import type {
   AnalyticsInitConfig,
   DebugInfo,
+  DecorateResult,
+  DecorateUrlOptions,
+  NavigateOptions,
   IdentifyLegacyInput,
   IdentifyOptions,
   TrackLegacyInput,
@@ -69,5 +72,13 @@ export class ConversionAnalyticsBrowser {
 
   getDebugInfo(): DebugInfo {
     return this.client.getDebugInfo()
+  }
+
+  decorateUrl(url: string, options?: DecorateUrlOptions): DecorateResult {
+    return this.client.decorateUrl(url, options)
+  }
+
+  navigate(url: string, options?: NavigateOptions): DecorateResult {
+    return this.client.navigate(url, options)
   }
 }
