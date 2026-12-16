@@ -77,6 +77,30 @@ describe('user', () => {
       jar.set('ajs_anonymous_id', 'anonymous')
       expect(new User().anonymousId()).toEqual('anonymous')
     })
+
+    // AU-795 (INV-17): o collector grava o ajs_anonymous_id pelo servidor. Ler o id não
+    // pode regravar o cookie por JavaScript, senão o Safari volta a limitá-lo.
+    it('should not rewrite the anonymous id cookie on read', () => {
+      jar.set('ajs_anonymous_id', 'server-set-id')
+      localStorage.setItem('ajs_anonymous_id', JSON.stringify('server-set-id'))
+      const setCookieSpy = jest.spyOn(jar, 'set')
+
+      const user = new User()
+      expect(user.anonymousId()).toEqual('server-set-id')
+      expect(user.anonymousId()).toEqual('server-set-id')
+      expect(
+        ignoreProbeCookieWrites(setCookieSpy).filter(
+          (c) => c[0] === 'ajs_anonymous_id'
+        )
+      ).toHaveLength(0)
+    })
+
+    it('should still write the cookie when the anonymous id changes', () => {
+      jar.set('ajs_anonymous_id', 'old-id')
+      const user = new User()
+      user.anonymousId('handoff-id')
+      expect(jar.get('ajs_anonymous_id')).toEqual('handoff-id')
+    })
   })
 
   describe('#id', () => {
