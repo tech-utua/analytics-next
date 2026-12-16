@@ -291,4 +291,23 @@ describe('handoffEnrichment', () => {
       })
     )
   })
+
+  it('com getSessionId do host: não adota o sid, marca a sessão do host e não diz que continuou', async () => {
+    const HOST_SID = '5a2c8e1f-3b7d-4c9a-8e6f-0d1b2c3a4e5f'
+    window.history.replaceState(null, '', `/p1?_cp=${token(nowSeconds())}`)
+    const plugin = handoffEnrichment({ getSessionId: () => HOST_SID })
+    expect(getCurrentSessionId()).not.toBe(SID)
+
+    const event = runPage(plugin, { sessionId: HOST_SID })
+    expect(event.context?.handoff).toEqual(
+      expect.objectContaining({ from: 'quiz.utua.com.br' })
+    )
+
+    const { analytics, track } = fakeAnalytics({ id: null, anon: null })
+    await emitHandoffArrival(analytics)
+    expect(track).toHaveBeenCalledWith(
+      HANDOFF_EVENT,
+      expect.objectContaining({ continued_session: false })
+    )
+  })
 })

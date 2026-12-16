@@ -17,26 +17,39 @@ import {
   adoptSessionId,
   startNewSession,
 } from '../session-enrichment/session-manager'
+import { resolveSessionId } from '../session-enrichment/resolve-session-id'
 import type { ConversionCollectorSettings } from '../types'
 
+type ArrivalSettings = Pick<
+  ConversionCollectorSettings,
+  'sessionCookieDomain' | 'getSessionId'
+>
+
 /** Chegada ainda não anunciada pelo evento `handoff_in`. */
-let pendingArrival: CpArrival | null = null
+let pendingArrival: { arrival: CpArrival; continued: boolean } | null = null
 
 /**
  * Decide a sessão da chegada antes do primeiro evento: dentro da janela (G3)
  * adota o `sid` da origem; fora dela, ou com `sid` recusado, abre uma nova.
+ * Com `getSessionId`, a sessão é do host: o `sid` do token não é adotado e o
+ * handoff fica na sessão que o host devolve. `continued` diz o que de fato
+ * aconteceu, para o `handoff_in` não afirmar uma continuação que não houve.
  */
 function openArrivalSession(
   arrival: CpArrival,
-  cookieDomain: string | undefined
-): string {
+  settings: ArrivalSettings
+): { sid: string; continued: boolean } {
+  if (settings.getSessionId) {
+    return { sid: resolveSessionId(settings), continued: false }
+  }
+  const cookieDomain = settings.sessionCookieDomain
   if (
     arrival.continuesSession &&
     adoptSessionId(arrival.token.sid, cookieDomain)
   ) {
-    return arrival.token.sid
+    return { sid: arrival.token.sid, continued: true }
   }
-  return startNewSession(cookieDomain)
+  return { sid: startNewSession(cookieDomain), continued: false }
 }
 
 /**
@@ -74,15 +87,13 @@ function adoptIdentity(analytics: Analytics, arrival: CpArrival): void {
  *
  * Registrar depois de `sessionEnrichment`: lê o `context.sessionId` do evento.
  */
-export function handoffEnrichment(
-  settings: Pick<ConversionCollectorSettings, 'sessionCookieDomain'> = {}
-): Plugin {
+export function handoffEnrichment(settings: ArrivalSettings = {}): Plugin {
   const captured = consumeCapturedCp()
   const arrival = captured ? resolveCpArrival(captured.raw, captured.at) : null
   if (arrival) {
-    const sid = openArrivalSession(arrival, settings.sessionCookieDomain)
+    const { sid, continued } = openArrivalSession(arrival, settings)
     storeSessionHandoff(sid, arrival.handoff)
-    pendingArrival = arrival
+    pendingArrival = { arrival, continued }
   }
 
   const enrich = (ctx: Context): Context => {
@@ -138,13 +149,13 @@ export function handoffEnrichment(
  * os plugins carregaram, para o evento sair com a identidade adotada.
  */
 export async function emitHandoffArrival(analytics: Analytics): Promise<void> {
-  const arrival = pendingArrival
-  if (!arrival) return
+  const pending = pendingArrival
+  if (!pending) return
   pendingArrival = null
   await analytics.track(HANDOFF_EVENT, {
-    handoff_from: arrival.handoff.from,
-    handoff_age_ms: arrival.handoff.age_ms,
-    continued_session: arrival.continuesSession,
+    handoff_from: pending.arrival.handoff.from,
+    handoff_age_ms: pending.arrival.handoff.age_ms,
+    continued_session: pending.continued,
   })
 }
 
