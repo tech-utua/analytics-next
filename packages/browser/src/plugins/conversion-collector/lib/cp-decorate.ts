@@ -43,8 +43,6 @@ export interface CpDecorateState {
   meta?: CpMeta
 }
 
-const SCHEME_REGEX = /^([a-z][a-z0-9+.-]*):/i
-
 /**
  * Tira todo `_cp` de uma URL (absoluta ou relativa), mantendo os outros
  * params e o `#`. Devolve o mesmo texto quando não há `_cp`.
@@ -77,13 +75,23 @@ function appendCp(url: string, token: string): string {
   return `${beforeHash}${separator}${CP_PARAM}=${token}${hash}`
 }
 
-/** http(s), relativa ou `//host`. Recusa `javascript:`, `mailto:` e afins. */
-function isNavigableUrl(url: unknown): url is string {
+/** Base para resolver URL relativa quando não há `location` (testes, SSR). */
+const FALLBACK_BASE = 'https://cp-decorate.invalid/'
+
+/**
+ * Só http(s): absoluta, relativa ou `//host`. Usa o parser de URL do próprio
+ * navegador, que remove espaço do início e quebra de linha do meio antes de
+ * ler o esquema (`" javascript:"` e `"java\nscript:"` viram `javascript:`).
+ * URL que o parser recusa (`https://[`) também é inválida.
+ */
+export function isNavigableUrl(url: unknown, base?: string): url is string {
   if (typeof url !== 'string' || url.trim() === '') return false
-  const scheme = SCHEME_REGEX.exec(url)
-  if (!scheme) return true
-  const name = scheme[1]!.toLowerCase()
-  return name === 'http' || name === 'https'
+  try {
+    const { protocol } = new URL(url, base ?? FALLBACK_BASE)
+    return protocol === 'http:' || protocol === 'https:'
+  } catch {
+    return false
+  }
 }
 
 function skipped(url: string, reason: CpDecorateSkipReason): CpDecorateResult {

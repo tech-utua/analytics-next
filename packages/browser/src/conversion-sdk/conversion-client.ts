@@ -2,6 +2,7 @@ import type { Analytics } from '../core/analytics'
 import { getCurrentSessionId } from '../plugins/conversion-collector/lib/session'
 import {
   decorateUrlWithCp,
+  isNavigableUrl,
   stripCpFromUrl,
 } from '../plugins/conversion-collector/lib/cp-decorate'
 import { resolveSessionId } from '../plugins/conversion-collector/session-enrichment/resolve-session-id'
@@ -31,6 +32,14 @@ import { resolveInitConfig } from './write-key-config'
 import type { BatchBuffer } from '../plugins/conversion-collector/batch-buffer'
 
 const CONVERSION_COLLECTOR_PLUGIN = 'Conversion Collector'
+
+function currentHref(): string | undefined {
+  try {
+    return window.location?.href
+  } catch {
+    return undefined
+  }
+}
 
 export class ConversionClient {
   private config: AnalyticsInitConfig = { ...DEFAULT_INIT_CONFIG }
@@ -260,18 +269,22 @@ export class ConversionClient {
    * não navegável (`javascript:`, vazia) não navega.
    */
   navigate(url: string, options?: NavigateOptions): DecorateResult {
+    // Valida sempre, inclusive com `decorate: false` e antes do SDK carregar:
+    // nada que não seja http(s) chega ao `location.assign`.
+    if (!isNavigableUrl(url, currentHref())) {
+      const clean = typeof url === 'string' ? url : ''
+      return {
+        url: clean,
+        decorated: false,
+        reason: 'invalid_url',
+        length: clean.length,
+      }
+    }
+
     const result: DecorateResult =
       options?.decorate === false
-        ? {
-            url,
-            decorated: false,
-            length: typeof url === 'string' ? url.length : 0,
-          }
+        ? { url, decorated: false, length: url.length }
         : this.decorateUrl(url, options)
-
-    if (result.reason === 'invalid_url') {
-      return result
-    }
 
     try {
       this.collectorBuffer?.flushForExit()
@@ -279,7 +292,17 @@ export class ConversionClient {
       this.config.onError?.(error)
     }
 
-    window.location.assign(result.url)
+    try {
+      window.location.assign(result.url)
+    } catch (error) {
+      this.config.onError?.(error)
+      return {
+        url: result.url,
+        decorated: false,
+        reason: 'invalid_url',
+        length: result.length,
+      }
+    }
     return result
   }
 

@@ -146,16 +146,22 @@ describe('decorateUrlWithCp', () => {
     expect(result).toMatchObject({ decorated: false, reason: 'encode_failed' })
   })
 
-  it.each(['javascript:alert(1)', 'mailto:a@b.c', '', '   '])(
-    'URL não navegável (%s) devolve invalid_url',
-    (url) => {
-      expect(decorateUrlWithCp(url, state)).toMatchObject({
-        decorated: false,
-        reason: 'invalid_url',
-        url,
-      })
-    }
-  )
+  it.each([
+    'javascript:alert(1)',
+    ' javascript:alert(1)',
+    'java\nscript:alert(1)',
+    'JAVA\tSCRIPT:alert(1)',
+    'mailto:a@b.c',
+    'https://[',
+    '',
+    '   ',
+  ])('URL não navegável (%s) devolve invalid_url', (url) => {
+    expect(decorateUrlWithCp(url, state)).toMatchObject({
+      decorated: false,
+      reason: 'invalid_url',
+      url,
+    })
+  })
 
   describe('regra dos 2048', () => {
     const tokenLength = decorateUrlWithCp('https://u.fr/', state).cp!.length

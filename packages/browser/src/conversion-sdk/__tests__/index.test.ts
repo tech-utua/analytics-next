@@ -615,5 +615,39 @@ describe('Conversion SDK public API', () => {
       expect(result.reason).toBe('invalid_url')
       expect(assign).not.toHaveBeenCalled()
     })
+
+    it.each([
+      ['javascript:alert(1)', { decorate: false }],
+      [' javascript:alert(1)', undefined],
+      ['java\nscript:alert(1)', { decorate: false }],
+      ['https://[', undefined],
+      [undefined, { decorate: false }],
+    ])(
+      'navigate valida %p sempre, inclusive com decorate:false',
+      async (url, options) => {
+        await track('quiz_finished')
+        const result = navigate(url as unknown as string, options)
+
+        expect(result.reason).toBe('invalid_url')
+        expect(assign).not.toHaveBeenCalled()
+      }
+    )
+
+    it('navigate antes do SDK carregar também recusa javascript:', () => {
+      resetAnalyticsSingleton()
+      const result = navigate('javascript:alert(1)')
+
+      expect(result.reason).toBe('invalid_url')
+      expect(assign).not.toHaveBeenCalled()
+    })
+
+    it('navigate não lança quando location.assign lança', async () => {
+      assign.mockImplementation(() => {
+        throw new TypeError('Invalid URL')
+      })
+      await track('quiz_finished')
+
+      expect(() => navigate('https://utua.fr/p1')).not.toThrow()
+    })
   })
 })
