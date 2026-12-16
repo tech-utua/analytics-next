@@ -303,6 +303,9 @@ export function adoptSessionId(
   cookieDomain?: string
 ): boolean {
   if (!isValidUuidV4(sessionId)) return false
+  // The `_cp` arrival was already decided by G3: the arrival guards (AU-791)
+  // must not rotate the session it just adopted.
+  arrivalEvaluated = true
   try {
     touchSessionStorage(sessionId, Date.now(), cookieDomain)
   } catch {
@@ -320,6 +323,14 @@ export function adoptSessionId(
 export function startNewSession(cookieDomain?: string): string {
   const nextId = generateUuidV4()
   adoptSessionId(nextId, cookieDomain)
+  try {
+    writeOrigin(
+      originFromArrival(nextId, readArrival(cookieDomain)),
+      cookieDomain
+    )
+  } catch {
+    // storage unavailable
+  }
   return nextId
 }
 

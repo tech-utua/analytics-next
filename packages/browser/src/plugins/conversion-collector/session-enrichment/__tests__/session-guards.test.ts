@@ -2,9 +2,11 @@ import { utf8ToBase64Url } from '../../lib/base64url'
 import { OC_RAW_SESSION_KEY, OC_SESSION_KEY } from '../../lib/oc-capture'
 import {
   ACTIVITY_COOKIE,
+  adoptSessionId,
   getOrCreateSessionId,
   resetSessionMemory,
   SESSION_COOKIE,
+  startNewSession,
 } from '../session-manager'
 import {
   ORIGIN_COOKIE,
@@ -169,6 +171,23 @@ describe('guardas de chegada (AU-791)', () => {
       clickId: 'fbclid=AbC',
       referrer: 'l.facebook.com',
     })
+  })
+
+  it('sessão adotada pelo _cp (G3) não gira na mesma carga', () => {
+    arrive(AD, EXTERNAL)
+    const sid = getOrCreateSessionId()
+    arrive('?utm_source=google', 'https://www.google.com/')
+    expect(adoptSessionId(sid)).toBe(true)
+    expect(getOrCreateSessionId()).toBe(sid)
+  })
+
+  it('sessão aberta pelo _cp fora da janela grava a origem da chegada', () => {
+    arrive(AD, EXTERNAL)
+    const sid = startNewSession()
+    expect(
+      JSON.parse(window.localStorage.getItem(ORIGIN_LS_KEY)!)
+    ).toMatchObject({ sid, utm: 'fb|cpc|x' })
+    expect(getOrCreateSessionId()).toBe(sid)
   })
 })
 
