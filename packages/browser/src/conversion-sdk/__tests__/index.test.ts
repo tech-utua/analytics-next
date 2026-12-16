@@ -512,6 +512,11 @@ describe('Conversion SDK public API', () => {
       location.assign = assign
     })
 
+    function lastBody(): CollectPayload {
+      const last = fetchCalls[fetchCalls.length - 1]
+      return JSON.parse(String(last?.[1]?.body)) as CollectPayload
+    }
+
     it('decorateUrl monta o _cp com aid, uid, sid e hostname', async () => {
       await identify('b'.repeat(64))
       const result = decorateUrl('https://utua.fr/p1?x=1')
@@ -521,12 +526,52 @@ describe('Conversion SDK public API', () => {
       expect(token).toMatchObject({
         v: 1,
         t: 'r',
-        aid: getOrCreateAnonymousId(),
         uid: 'b'.repeat(64),
         o: 'quiz.utua.biz',
       })
       expect(token && 'sid' in token && isValidUuidV4(token.sid)).toBe(true)
       expect(result.url).toBe(`https://utua.fr/p1?x=1&_cp=${result.cp}`)
+    })
+
+    it('aid e sid do _cp são os mesmos dos eventos (sem enrichment)', async () => {
+      // Config do quiz: enableContextEnrichment desligado, então o
+      // utua_anonymous_id não é o anônimo dos eventos.
+      const storageAid = getOrCreateAnonymousId()
+      await track('quiz_finished')
+      const token = decodeCpToken(decorateUrl('https://utua.fr/p1').cp)
+      await flush()
+
+      const event = lastBody().find((e) => e.event === 'quiz_finished')
+      expect(event).toBeDefined()
+      const aid = token && 'aid' in token ? token.aid : undefined
+      expect(aid).toBe(event?.anonymousId)
+      expect(aid).not.toBe(storageAid)
+      expect(token && 'sid' in token ? token.sid : undefined).toBe(
+        event?.context.sessionId
+      )
+    })
+
+    it('sessão parada há mais de 30 min: o _cp leva a mesma sessão nova do evento seguinte', async () => {
+      await track('quiz_started')
+      await flush()
+      const oldSid = lastBody()[0]?.context.sessionId
+
+      const realNow = Date.now()
+      const nowSpy = jest
+        .spyOn(Date, 'now')
+        .mockReturnValue(realNow + 31 * 60 * 1000)
+      try {
+        const token = decodeCpToken(decorateUrl('https://utua.fr/p1').cp)
+        await track('Outbound Click')
+        await flush()
+        const click = lastBody().find((e) => e.event === 'Outbound Click')
+
+        const sid = token && 'sid' in token ? token.sid : undefined
+        expect(sid).not.toBe(oldSid)
+        expect(sid).toBe(click?.context.sessionId)
+      } finally {
+        nowSpy.mockRestore()
+      }
     })
 
     it('decorateUrl antes do SDK carregar devolve sdk_not_ready sem _cp', () => {

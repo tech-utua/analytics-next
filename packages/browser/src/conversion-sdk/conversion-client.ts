@@ -1,12 +1,10 @@
 import type { Analytics } from '../core/analytics'
-import {
-  getCurrentSessionId,
-  getOrCreateAnonymousId,
-} from '../plugins/conversion-collector/lib/session'
+import { getCurrentSessionId } from '../plugins/conversion-collector/lib/session'
 import {
   decorateUrlWithCp,
   stripCpFromUrl,
 } from '../plugins/conversion-collector/lib/cp-decorate'
+import { resolveSessionId } from '../plugins/conversion-collector/session-enrichment/resolve-session-id'
 import {
   flushCollectorQueue,
   resolveCollectorBuffer,
@@ -221,10 +219,19 @@ export class ConversionClient {
         }
       }
 
+      // Mesmo anônimo e mesma sessão que os eventos levam: a P1 adota os
+      // dois, e um valor que não está em evento nenhum quebra a ligação.
+      const user = this.analytics.user()
+      const userId = user.id()
+      const aid = user.anonymousId()
       const result = decorateUrlWithCp(url, {
-        aid: getOrCreateAnonymousId(),
-        uid: this.analytics.user().id(),
-        sid: this.config.getSessionId?.() ?? getCurrentSessionId(),
+        aid: typeof aid === 'string' ? aid : '',
+        uid: userId,
+        sid: resolveSessionId({
+          endpoint: '',
+          getSessionId: this.config.getSessionId,
+          sessionCookieDomain: this.config.sessionCookieDomain,
+        }),
         ts: Math.floor(Date.now() / 1000),
         o: window.location?.hostname ?? '',
         meta: options?.meta,
