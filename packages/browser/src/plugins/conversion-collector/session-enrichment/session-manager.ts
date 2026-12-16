@@ -239,6 +239,37 @@ export function getOrCreateSessionId(
   return nextId
 }
 
+/**
+ * Makes `sessionId` the current session, as if it had just had activity.
+ * Used by the `_cp` handoff (AU-793) to continue the origin's session on the
+ * destination. Returns `false`, and changes nothing, when the id is not a
+ * UUID v4: the collector would reject every event of that session.
+ */
+export function adoptSessionId(
+  sessionId: string,
+  cookieDomain?: string
+): boolean {
+  if (!isValidUuidV4(sessionId)) return false
+  try {
+    touchSessionStorage(sessionId, Date.now(), cookieDomain)
+  } catch {
+    memorySessionId = sessionId
+    memoryLastActivity = Date.now()
+  }
+  return true
+}
+
+/**
+ * Opens a new session regardless of the current one and returns its id. Used
+ * when an arrival rule says the visit starts a new session (AU-793: `_cp`
+ * outside the continuation window).
+ */
+export function startNewSession(cookieDomain?: string): string {
+  const nextId = generateUuidV4()
+  adoptSessionId(nextId, cookieDomain)
+  return nextId
+}
+
 /** Test-only: drops the in-memory tier so specs start from a clean slate. */
 export function resetSessionMemory(): void {
   memorySessionId = null

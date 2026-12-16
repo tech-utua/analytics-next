@@ -2,12 +2,14 @@ import { isValidUuidV4 } from '../../lib/uuid'
 import {
   ACTIVITY_COOKIE,
   ACTIVITY_LS_KEY,
+  adoptSessionId,
   getCurrentSessionId,
   getOrCreateSessionId,
   resetSessionMemory,
   SESSION_COOKIE,
   SESSION_INACTIVITY_MS,
   SESSION_LS_KEY,
+  startNewSession,
 } from '../session-manager'
 
 const cookieDescriptor = Object.getOwnPropertyDescriptor(
@@ -167,5 +169,35 @@ describe('session-manager', () => {
 
   it('accepts a custom generator passed as a bare function (legacy signature)', () => {
     expect(getOrCreateSessionId(() => 'from-host')).toBe('from-host')
+  })
+})
+
+describe('adoptSessionId e startNewSession (AU-793)', () => {
+  const ORIGIN_SID = '9c1b7e42-5d3a-4f86-a2e1-6b8d4c0f7a19'
+
+  beforeEach(() => {
+    resetSessionMemory()
+    clearStorage()
+  })
+
+  it('adota o sid da origem e o próximo evento continua nele', () => {
+    getOrCreateSessionId()
+    expect(adoptSessionId(ORIGIN_SID)).toBe(true)
+    expect(getCurrentSessionId()).toBe(ORIGIN_SID)
+    expect(getOrCreateSessionId()).toBe(ORIGIN_SID)
+  })
+
+  it('recusa sid que não é UUID v4 e não mexe na sessão atual', () => {
+    const current = getOrCreateSessionId()
+    expect(adoptSessionId('not-a-uuid')).toBe(false)
+    expect(getOrCreateSessionId()).toBe(current)
+  })
+
+  it('abre sessão nova mesmo com uma sessão viva', () => {
+    const current = getOrCreateSessionId()
+    const next = startNewSession()
+    expect(next).not.toBe(current)
+    expect(isValidUuidV4(next)).toBe(true)
+    expect(getOrCreateSessionId()).toBe(next)
   })
 })
