@@ -9,14 +9,17 @@ import {
 import { getOrCreateAnonymousId } from '../../plugins/conversion-collector/lib/session'
 import { isValidUuidV4 } from '../../plugins/conversion-collector/lib/uuid'
 import { sha256Hex } from '../../plugins/conversion-collector/identify/sha256'
+import { decodeCpToken } from '../../plugins/conversion-collector/lib/cp-token'
 import {
   attachToWindow,
   bootstrapConversionAnalyticsFromWindow,
+  decorateUrl,
   flush,
   getDebugInfo,
   getQueueSize,
   identify,
   init,
+  navigate,
   stop,
   track,
 } from '../index'
@@ -240,6 +243,9 @@ describe('Conversion SDK public API', () => {
     expect(analytics?.loaded).toBe(true)
     expect(analytics?.writeKey).toBe('conversion-pipeline')
     expect(typeof analytics?._sessionId).toBe('string')
+    // AU-794: o quiz confere estas duas antes do redirect.
+    expect(typeof analytics?.decorateUrl).toBe('function')
+    expect(typeof analytics?.navigate).toBe('function')
   })
 
   it('prefers configured ConversionAnalytics stub over existing analytics global', async () => {
@@ -276,6 +282,9 @@ describe('Conversion SDK public API', () => {
       endpoint: 'https://pipeline.utua.africa',
       appName: 'strapi-quiz',
     })
+    // hydrateStub também precisa levar as funções novas.
+    expect(typeof analytics?.decorateUrl).toBe('function')
+    expect(typeof analytics?.navigate).toBe('function')
   })
 
   it('hydrates legacy function stubs with configured endpoint', async () => {
@@ -491,5 +500,75 @@ describe('Conversion SDK public API', () => {
     expect(lotameTraits?.lotame?.panoramaId).toBe('pan-wiring-1')
 
     localStorage.removeItem('lotame_profile')
+  })
+
+  describe('decorateUrl / navigate (AU-794)', () => {
+    let assign: jest.Mock
+
+    beforeEach(() => {
+      assign = jest.fn()
+      const location = window.location as unknown as Record<string, unknown>
+      location.hostname = 'quiz.utua.biz'
+      location.assign = assign
+    })
+
+    it('decorateUrl monta o _cp com aid, uid, sid e hostname', async () => {
+      await identify('b'.repeat(64))
+      const result = decorateUrl('https://utua.fr/p1?x=1')
+
+      expect(result.decorated).toBe(true)
+      const token = decodeCpToken(result.cp)
+      expect(token).toMatchObject({
+        v: 1,
+        t: 'r',
+        aid: getOrCreateAnonymousId(),
+        uid: 'b'.repeat(64),
+        o: 'quiz.utua.biz',
+      })
+      expect(token && 'sid' in token && isValidUuidV4(token.sid)).toBe(true)
+      expect(result.url).toBe(`https://utua.fr/p1?x=1&_cp=${result.cp}`)
+    })
+
+    it('decorateUrl antes do SDK carregar devolve sdk_not_ready sem _cp', () => {
+      resetAnalyticsSingleton()
+      expect(decorateUrl('https://utua.fr/p1?_cp=velho')).toEqual({
+        url: 'https://utua.fr/p1',
+        decorated: false,
+        reason: 'sdk_not_ready',
+        length: 'https://utua.fr/p1'.length,
+      })
+    })
+
+    it('navigate entrega a fila com keepalive antes de navegar', async () => {
+      await track('quiz_finished', { quizId: 'q1' })
+      expect(getQueueSize()).toBe(1)
+
+      const result = navigate('https://utua.fr/p1')
+
+      expect(result.decorated).toBe(true)
+      expect(assign).toHaveBeenCalledWith(result.url)
+      // Sem sendBeacon no ambiente: cai no fetch keepalive, sem esperar a trava.
+      const exitCall = fetchCalls.find(([, init]) => init?.keepalive === true)
+      expect(exitCall).toBeDefined()
+      expect(String(exitCall?.[1]?.body)).toContain('quiz_finished')
+    })
+
+    it('navigate com decorate:false usa a URL do quiz como veio', async () => {
+      await track('quiz_finished')
+      const decorated = decorateUrl('https://utua.fr/p1')
+
+      const result = navigate(decorated.url, { decorate: false })
+
+      expect(assign).toHaveBeenCalledWith(decorated.url)
+      expect(result.url).toBe(decorated.url)
+    })
+
+    it('navigate não navega para URL não navegável', async () => {
+      await track('quiz_finished')
+      const result = navigate('javascript:alert(1)')
+
+      expect(result.reason).toBe('invalid_url')
+      expect(assign).not.toHaveBeenCalled()
+    })
   })
 })

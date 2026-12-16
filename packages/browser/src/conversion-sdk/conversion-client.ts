@@ -1,5 +1,12 @@
 import type { Analytics } from '../core/analytics'
-import { getCurrentSessionId } from '../plugins/conversion-collector/lib/session'
+import {
+  getCurrentSessionId,
+  getOrCreateAnonymousId,
+} from '../plugins/conversion-collector/lib/session'
+import {
+  decorateUrlWithCp,
+  stripCpFromUrl,
+} from '../plugins/conversion-collector/lib/cp-decorate'
 import {
   flushCollectorQueue,
   resolveCollectorBuffer,
@@ -14,6 +21,9 @@ import { normalizeIdentifyCall, normalizeTrackCall } from './legacy-args'
 import type {
   AnalyticsInitConfig,
   DebugInfo,
+  DecorateResult,
+  DecorateUrlOptions,
+  NavigateOptions,
   IdentifyLegacyInput,
   IdentifyOptions,
   TrackLegacyInput,
@@ -192,6 +202,78 @@ export class ConversionClient {
 
   getQueueSize(): number {
     return this.collectorBuffer?.getSize() ?? 0
+  }
+
+  /**
+   * URL de saída com o `_cp` de redirect montado agora (AU-794, D12).
+   * Síncrona: o redirect não pode esperar. Antes do SDK carregar devolve a
+   * URL sem `_cp` e `reason: 'sdk_not_ready'`. Nunca lança.
+   */
+  decorateUrl(url: string, options?: DecorateUrlOptions): DecorateResult {
+    try {
+      if (!this.analytics || typeof window === 'undefined') {
+        const clean = typeof url === 'string' ? stripCpFromUrl(url) : ''
+        return {
+          url: clean,
+          decorated: false,
+          reason: 'sdk_not_ready',
+          length: clean.length,
+        }
+      }
+
+      const result = decorateUrlWithCp(url, {
+        aid: getOrCreateAnonymousId(),
+        uid: this.analytics.user().id(),
+        sid: this.config.getSessionId?.() ?? getCurrentSessionId(),
+        ts: Math.floor(Date.now() / 1000),
+        o: window.location?.hostname ?? '',
+        meta: options?.meta,
+      })
+      if (result.reason === 'url_too_long') {
+        console.warn('[utua] _cp skipped: url_too_long', {
+          length: result.length,
+        })
+      }
+      return result
+    } catch (error) {
+      this.config.onError?.(error)
+      const clean = typeof url === 'string' ? url : ''
+      return {
+        url: clean,
+        decorated: false,
+        reason: 'encode_failed',
+        length: clean.length,
+      }
+    }
+  }
+
+  /**
+   * Saída por código (fim do quiz → P1): decora, entrega a fila por
+   * beacon/keepalive e navega. Nunca lança e nunca segura a navegação; URL
+   * não navegável (`javascript:`, vazia) não navega.
+   */
+  navigate(url: string, options?: NavigateOptions): DecorateResult {
+    const result: DecorateResult =
+      options?.decorate === false
+        ? {
+            url,
+            decorated: false,
+            length: typeof url === 'string' ? url.length : 0,
+          }
+        : this.decorateUrl(url, options)
+
+    if (result.reason === 'invalid_url') {
+      return result
+    }
+
+    try {
+      this.collectorBuffer?.flushForExit()
+    } catch (error) {
+      this.config.onError?.(error)
+    }
+
+    window.location.assign(result.url)
+    return result
   }
 
   getDebugInfo(): DebugInfo {

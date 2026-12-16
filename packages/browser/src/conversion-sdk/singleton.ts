@@ -1,5 +1,8 @@
 import type {
   AnalyticsInitConfig,
+  DecorateResult,
+  DecorateUrlOptions,
+  NavigateOptions,
   IdentifyLegacyInput,
   IdentifyOptions,
   TrackLegacyInput,
@@ -59,6 +62,20 @@ export async function page(
   options?: TrackOptions
 ): Promise<void> {
   await singleton.page(properties, options)
+}
+
+export function decorateUrl(
+  url: string,
+  options?: DecorateUrlOptions
+): DecorateResult {
+  return singleton.decorateUrl(url, options)
+}
+
+export function navigate(
+  url: string,
+  options?: NavigateOptions
+): DecorateResult {
+  return singleton.navigate(url, options)
 }
 
 export async function flush(): Promise<void> {
