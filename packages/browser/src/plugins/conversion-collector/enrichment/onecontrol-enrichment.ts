@@ -1,54 +1,9 @@
 import { PluginType } from '@segment/analytics-core'
 import { Context } from '../../../core/context'
 import { Plugin } from '../../../core/plugin'
-import { captureOcFromLocation, stripOcFromUrl } from '../lib/oc-capture'
+import { captureOcFromLocation } from '../lib/oc-capture'
 import { OC_PARAM } from '../lib/oc-token'
-
-/**
- * Remove o `oc` de qualquer URL que o evento já tenha copiado (eventos
- * enfileirados no stub antes de o SDK carregar). Devolve o mesmo objeto
- * quando nada muda.
- */
-function scrubPage(
-  page: Record<string, unknown> | undefined
-): Record<string, unknown> | undefined {
-  if (!page) return page
-  let scrubbed: Record<string, unknown> | undefined
-  for (const key of ['url', 'search', 'referrer'] as const) {
-    const value = page[key]
-    if (typeof value === 'string') {
-      const cleaned = stripOcFromUrl(value)
-      if (cleaned !== value) {
-        scrubbed ??= { ...page }
-        scrubbed[key] = cleaned
-      }
-    }
-  }
-  return scrubbed ?? page
-}
-
-function scrubProperties(
-  properties: Record<string, unknown>
-): Record<string, unknown> {
-  let scrubbed: Record<string, unknown> | undefined
-  for (const key of ['url', 'search', 'referrer'] as const) {
-    const value = properties[key]
-    if (typeof value === 'string') {
-      const cleaned = stripOcFromUrl(value)
-      if (cleaned !== value) {
-        scrubbed ??= { ...properties }
-        scrubbed[key] = cleaned
-      }
-    }
-  }
-  const qp = properties.query_params
-  if (qp && typeof qp === 'object' && OC_PARAM in qp) {
-    scrubbed ??= { ...properties }
-    const { [OC_PARAM]: _removed, ...rest } = qp as Record<string, unknown>
-    scrubbed.query_params = rest
-  }
-  return scrubbed ?? properties
-}
+import { scrubParamFromPage, scrubParamFromProperties } from '../lib/url-param'
 
 /**
  * Metadados do clique de e-mail do OneControl (`oc`).
@@ -69,7 +24,7 @@ export function onecontrolEnrichment(): Plugin {
     const meta = captureOcFromLocation()
     const evtCtx = (ctx.event.context ?? {}) as Record<string, unknown>
     const page = evtCtx.page as Record<string, unknown> | undefined
-    const cleanPage = scrubPage(page)
+    const cleanPage = scrubParamFromPage(page, OC_PARAM)
 
     if (meta || cleanPage !== page) {
       const next: Record<string, unknown> = { ...evtCtx }
@@ -82,7 +37,7 @@ export function onecontrolEnrichment(): Plugin {
       | Record<string, unknown>
       | undefined
     if (properties) {
-      const cleanProps = scrubProperties(properties)
+      const cleanProps = scrubParamFromProperties(properties, OC_PARAM)
       if (cleanProps !== properties) ctx.updateEvent('properties', cleanProps)
     }
 
