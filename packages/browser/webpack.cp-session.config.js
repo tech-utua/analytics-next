@@ -7,7 +7,7 @@ const isProd = process.env.NODE_ENV === 'production'
 
 /**
  * Script síncrono do `<head>` (`cp-session.min.js`, AU-792). Importa só a
- * fatia de sessão do SDK (INV-7), nunca o resto. Teto de 3 KB gzip no
+ * fatia de sessão do SDK (INV-7), nunca o resto. Teto de 4,5 KB gzip no
  * `size-limit` do package.json. Ver docs/conversion-sdk/cp-session-sync.md.
  *
  * @type { import('webpack').Configuration }
@@ -39,7 +39,7 @@ const config = {
             options: {
               configFile: 'tsconfig.build.json',
               transpileOnly: true,
-              // O SDK sai em ES5 pelo tsconfig; aqui cada byte conta (3 KB):
+              // O SDK sai em ES5 pelo tsconfig; aqui cada byte conta (4,5 KB):
               // ES2017, o mesmo alvo do webpack, sem rebaixar arrow,
               // template string e classes.
               compilerOptions: { target: 'es2020' },

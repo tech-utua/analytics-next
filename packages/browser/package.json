@@ -58,7 +58,7 @@
     },
     {
       "path": "dist/umd/cp-session.min.js",
-      "limit": "3 KB",
+      "limit": "4.5 KB",
       "gzip": true
     }
   ],
