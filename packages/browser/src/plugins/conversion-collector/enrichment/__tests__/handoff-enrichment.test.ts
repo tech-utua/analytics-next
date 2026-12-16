@@ -7,6 +7,8 @@ import {
 } from '../handoff-enrichment'
 import { encodeCpToken } from '../../lib/cp-token'
 import { HANDOFF_EVENT, resetCpArrivalMemory } from '../../lib/cp-arrival'
+import { getOrCreateAnonymousId } from '../../lib/session'
+import { conversionContextEnrichment } from '../context-enrichment'
 import {
   getCurrentSessionId,
   getOrCreateSessionId,
@@ -122,6 +124,49 @@ describe('handoffEnrichment', () => {
     await plugin.load(new Context({ type: 'track' }), analytics)
     expect(user.id).toHaveBeenCalledWith('BG2')
     expect(stored).toEqual({ id: 'BG2', anon: AID })
+  })
+
+  it('o aid adotado sobrevive ao contextEnrichment do primeiro evento', async () => {
+    window.localStorage.setItem(
+      'utua_anonymous_id',
+      '0b6f2d7e-1c3a-4b5d-8e9f-a1b2c3d4e5f6'
+    )
+    window.history.replaceState(null, '', `/p1?_cp=${token(nowSeconds())}`)
+    const plugin = handoffEnrichment()
+    const stored = { id: null, anon: 'local-anon' }
+    const { analytics } = fakeAnalytics(stored)
+    ;(analytics as unknown as { user: () => object }).user = () => ({
+      ...fakeAnalytics(stored).user,
+      traits: () => ({}),
+    })
+    await plugin.load(new Context({ type: 'track' }), analytics)
+    expect(getOrCreateAnonymousId()).toBe(AID)
+
+    const context = conversionContextEnrichment({})
+    await context.load(new Context({ type: 'track' }), analytics)
+    const ctx = context.track?.(new Context({ type: 'track' })) as Context
+    expect(ctx.event.anonymousId).toBe(AID)
+    expect(stored.anon).toBe(AID)
+  })
+
+  it('aid fora de UUID v4 não é adotado', async () => {
+    const local = '0b6f2d7e-1c3a-4b5d-8e9f-a1b2c3d4e5f6'
+    window.localStorage.setItem('utua_anonymous_id', local)
+    const bad = encodeCpToken({
+      v: 1,
+      t: 'r',
+      aid: 'anon-legado-123',
+      sid: SID,
+      ts: nowSeconds(),
+      o: 'quiz.utua.com.br',
+    } as never)!
+    window.history.replaceState(null, '', `/p1?_cp=${bad}`)
+    const plugin = handoffEnrichment()
+    const stored = { id: null, anon: local }
+    const { analytics } = fakeAnalytics(stored)
+    await plugin.load(new Context({ type: 'track' }), analytics)
+    expect(getOrCreateAnonymousId()).toBe(local)
+    expect(stored.anon).toBe(local)
   })
 
   it('põe context.handoff e identity.source nos eventos da sessão', () => {
