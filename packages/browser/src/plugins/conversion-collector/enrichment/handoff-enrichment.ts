@@ -20,6 +20,7 @@ import {
   startNewSession,
 } from '../session-enrichment/session-manager'
 import { resolveSessionId } from '../session-enrichment/resolve-session-id'
+import { getSyncHandoff } from '../session-enrichment/sync-globals'
 import type { ConversionCollectorSettings } from '../types'
 
 type ArrivalSettings = Pick<
@@ -43,6 +44,13 @@ function openArrivalSession(
 ): { sid: string; continued: boolean } {
   if (settings.getSessionId) {
     return { sid: resolveSessionId(settings), continued: false }
+  }
+  // O script síncrono do `<head>` (AU-792) já decidiu esta chegada antes do
+  // GPT: decidir de novo aqui abriria outra sessão e o evento divergiria do
+  // `session_id` que foi ao GAM.
+  const sync = getSyncHandoff()
+  if (sync) {
+    return { sid: resolveSessionId(settings), continued: sync.sidAdopted }
   }
   const cookieDomain = settings.sessionCookieDomain
   if (

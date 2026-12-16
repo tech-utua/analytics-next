@@ -5,7 +5,7 @@ import type {
 } from './types'
 import { ConversionAnalyticsBrowser } from './conversion-analytics-browser'
 import { resolveInitConfig } from './write-key-config'
-import { getCurrentSessionId } from '../plugins/conversion-collector/lib/session'
+import { resolveSessionId } from '../plugins/conversion-collector/session-enrichment/resolve-session-id'
 
 type StubQueuedCall = { type: string; arguments: unknown[] }
 type StubAnalytics = {
@@ -61,7 +61,8 @@ function resolveStub(w: Record<string, unknown>): StubAnalytics | undefined {
 
 function hydrateStub(
   stub: StubAnalytics & Record<string, unknown>,
-  api: Record<string, unknown>
+  api: Record<string, unknown>,
+  readSessionId: () => string
 ): void {
   Object.assign(stub, {
     instance: api.instance,
@@ -78,7 +79,7 @@ function hydrateStub(
   })
   // Object.assign would snapshot a getter as a plain string — keep live read-only access.
   Object.defineProperty(stub, '_sessionId', {
-    get: () => getCurrentSessionId(),
+    get: readSessionId,
     configurable: true,
     enumerable: true,
   })
@@ -120,6 +121,13 @@ export async function bootstrapConversionAnalyticsFromWindow(): Promise<void> {
   const config = toBootstrapConfig(stub)
 
   const analytics = await ConversionAnalyticsBrowser.load(config)
+  // Mesma sessão que os eventos levam: respeita o `getSessionId` do site e a
+  // sessão decidida pelo script síncrono (A5).
+  const readSessionId = () =>
+    resolveSessionId({
+      getSessionId: config.getSessionId,
+      sessionCookieDomain: config.sessionCookieDomain,
+    })
 
   const api = {
     instance: analytics,
@@ -159,7 +167,7 @@ export async function bootstrapConversionAnalyticsFromWindow(): Promise<void> {
     version: '1.0',
     loaded: true,
     get _sessionId() {
-      return getCurrentSessionId()
+      return readSessionId()
     },
   }
 
@@ -168,7 +176,11 @@ export async function bootstrapConversionAnalyticsFromWindow(): Promise<void> {
   const queuedSnapshot = stub?.queue?.length ? stub.queue.slice() : []
 
   if (stub != null) {
-    hydrateStub(stub as StubAnalytics & Record<string, unknown>, apiRecord)
+    hydrateStub(
+      stub as StubAnalytics & Record<string, unknown>,
+      apiRecord,
+      readSessionId
+    )
     w[globalName] = stub
     if (globalName !== 'analytics') {
       w.analytics = stub

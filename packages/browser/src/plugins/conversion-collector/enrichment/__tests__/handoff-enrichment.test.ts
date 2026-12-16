@@ -14,6 +14,8 @@ import {
   resetCpArrivalMemory,
 } from '../../lib/cp-arrival'
 import { conversionContextEnrichment } from '../context-enrichment'
+import { runSyncSession } from '../../session-enrichment/sync-session'
+import type { SyncWindow } from '../../session-enrichment/sync-globals'
 import {
   getCurrentSessionId,
   getOrCreateSessionId,
@@ -359,5 +361,57 @@ describe('handoffEnrichment', () => {
       HANDOFF_EVENT,
       expect.objectContaining({ continued_session: false })
     )
+  })
+
+  describe('com o script síncrono do <head> (AU-792)', () => {
+    const w = window as SyncWindow
+    afterEach(() => {
+      delete w.UTUA_HANDOFF
+      delete w.UTUA_SESSION_ID
+      delete w.UTUA_RENDER_ID
+      delete w.googletag
+    })
+
+    it('G3: o SDK fica com a sessão que o script abriu, não abre outra', async () => {
+      window.history.replaceState(
+        null,
+        '',
+        `/p1?_cp=${token(nowSeconds() - 600, 'BG1')}`
+      )
+      runSyncSession()
+      const decided = w.UTUA_SESSION_ID
+
+      const plugin = handoffEnrichment()
+      expect(getCurrentSessionId()).toBe(decided)
+
+      // A identidade continua com o SDK: aid e uid do token adotados.
+      const stored = { id: null, anon: 'local-anon' }
+      const { analytics, track } = fakeAnalytics(stored)
+      await plugin.load(new Context({ type: 'track' }), analytics)
+      expect(stored).toEqual({ id: 'BG1', anon: AID })
+
+      // `handoff_in` diz o que o script decidiu.
+      await emitHandoffArrival(analytics)
+      expect(track).toHaveBeenCalledWith(
+        HANDOFF_EVENT,
+        expect.objectContaining({ continued_session: false })
+      )
+      const event = runPage(plugin, { sessionId: decided })
+      expect(event.context?.handoff).toMatchObject({ from: 'quiz.utua.com.br' })
+    })
+
+    it('dentro da janela: script adota o sid e o SDK reporta continuação', async () => {
+      window.history.replaceState(null, '', `/p1?_cp=${token(nowSeconds())}`)
+      runSyncSession()
+      handoffEnrichment()
+      expect(getCurrentSessionId()).toBe(SID)
+
+      const { analytics, track } = fakeAnalytics({ id: null, anon: null })
+      await emitHandoffArrival(analytics)
+      expect(track).toHaveBeenCalledWith(
+        HANDOFF_EVENT,
+        expect.objectContaining({ continued_session: true })
+      )
+    })
   })
 })
