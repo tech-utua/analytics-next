@@ -30,14 +30,17 @@ Síncrona. Devolve:
 | `reason` | Por que não decorou (tabela abaixo). |
 | `length` | Tamanho de `url`. |
 
-O token é montado na hora: `aid` = `anonymous_id`, `uid` = `user_id` (só se tiver formato
-válido), `sid` = `session_id`, `ts` = agora em segundos, `o` = hostname da página. Um `_cp` que
+O token é montado na hora com os mesmos valores que os eventos levam: `aid` = `anonymous_id`
+dos eventos, `sid` = a sessão dos eventos (vencida depois de 30 min parada abre outra), `ts` =
+agora em segundos, `o` = hostname da página. `uid` só vai quando o `user_id` é **BGID** (D2): o
+id passado no `identify` ou o trait `bgid`. Quando o SDK caiu no SHA-256 do e-mail, o `_cp` sai
+sem `uid`. Um `_cp` que
 já esteja na URL é **trocado** pelo novo. `meta` é livre e opcional, **sem PII** (INV-8).
 
 | `reason` | Quando |
 |----------|--------|
 | `sdk_not_ready` | Chamada antes do SDK terminar de carregar (só pela API ESM). |
-| `invalid_url` | URL vazia ou com esquema que não é `http(s)` (`javascript:`, `mailto:`). |
+| `invalid_url` | URL vazia, que o navegador não consegue ler (`https://[`) ou com esquema que não é `http(s)` (`javascript:`, `mailto:`, inclusive `" javascript:"` e `"java\nscript:"`). |
 | `no_session` | Sem `anonymous_id` ou `session_id`. |
 | `encode_failed` | O token não fecha (ex.: `meta` grande demais para o teto de 1024). |
 | `url_too_long` | A URL com `_cp` passaria de **2048** caracteres. Também vai para o console. |
@@ -45,8 +48,8 @@ já esteja na URL é **trocado** pelo novo. `meta` é livre e opcional, **sem PI
 ### `navigate(url, { meta?, decorate? })`
 
 Decora (a menos que `decorate: false`), entrega a fila e chama `location.assign`. Devolve o
-mesmo objeto de `decorateUrl`. Nunca lança e nunca espera rede. Com `reason: 'invalid_url'`
-não navega.
+mesmo objeto de `decorateUrl`. Nunca lança e nunca espera rede. A URL é validada sempre,
+inclusive com `decorate: false` e antes do SDK carregar: com `reason: 'invalid_url'` não navega.
 
 A entrega de saída não espera a trava do flush normal nem o backoff de retry. Manda a fila em
 fatias de até 64 KB por `sendBeacon`; se o navegador recusar o beacon, manda o resto por
@@ -66,16 +69,26 @@ Fluxo recomendado:
 ```js
 var a = window.ConversionAnalytics
 if (a && typeof a.navigate === 'function') {
-  var r = a.decorateUrl(p1Url)
-  a.track('Outbound Click', {
-    destination_url: r.url,
-    destination_host: new URL(r.url, location.href).host,
-    cp: r.cp || null,
-    decorated: r.decorated,
-    skip_reason: r.reason || null,
-  }).then(function () {
-    a.navigate(r.url, { decorate: false })
-  })
+  try {
+    var r = a.decorateUrl(p1Url)
+    var host = ''
+    try {
+      host = new URL(r.url, location.href).host
+    } catch (e) {}
+    var go = function () {
+      a.navigate(r.url, { decorate: false })
+    }
+    a.track('Outbound Click', {
+      destination_url: r.url,
+      destination_host: host,
+      cp: r.cp || null,
+      decorated: r.decorated,
+      skip_reason: r.reason || null,
+    }).then(go, go)
+  } catch (e) {
+    // Nada do tracking pode segurar o redirect.
+    location.assign(p1Url)
+  }
 } else {
   // SDK ainda não carregou: segue sem _cp. O redirect nunca espera o SDK.
   location.assign(p1Url)
