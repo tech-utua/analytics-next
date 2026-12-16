@@ -68,6 +68,11 @@ export class UniversalStorage<Data extends StorageObject = StorageObject> {
     Safari's cap on script-written cookies (24 h after a paid click, 7 days
     otherwise). Rewriting the same value through `document.cookie` on every
     read would turn it back into a script-written cookie and bring the cap back.
+
+    The comparison is `===`, which fits every current caller: only the identity
+    store (`id` / `anonymousId`) uses getAndSync, and those values are strings.
+    An object value (e.g. traits) never compares equal, so it would still be
+    rewritten on every call, which is the old behavior.
   */
   getAndSync<K extends keyof Data>(key: K): Data[K] | null {
     const val = this.get(key)
