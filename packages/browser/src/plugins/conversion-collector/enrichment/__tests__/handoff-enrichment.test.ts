@@ -233,6 +233,56 @@ describe('handoffEnrichment', () => {
     })
   })
 
+  it('depois de um identify, identity.source vira identify na sessão', () => {
+    window.history.replaceState(null, '', `/p1?_cp=${token(nowSeconds())}`)
+    const plugin = handoffEnrichment()
+    expect(runPage(plugin, { sessionId: SID }).context?.identity).toEqual({
+      source: 'handoff',
+    })
+
+    const identify = new Context({
+      type: 'identify',
+      userId: 'BG1',
+      context: { sessionId: SID } as Context['event']['context'],
+    })
+    const identified = (plugin.identify?.(identify) as Context).event
+    expect(identified.context?.identity).toEqual({ source: 'identify' })
+    expect(identified.context?.handoff).toBeDefined()
+
+    expect(runPage(plugin, { sessionId: SID }).context?.identity).toEqual({
+      source: 'identify',
+    })
+  })
+
+  it('identify sem userId não muda o source', () => {
+    window.history.replaceState(null, '', `/p1?_cp=${token(nowSeconds())}`)
+    const plugin = handoffEnrichment()
+    const identify = new Context({
+      type: 'identify',
+      traits: { plan: 'b' },
+      context: { sessionId: SID } as Context['event']['context'],
+    })
+    void plugin.identify?.(identify)
+    expect(runPage(plugin, { sessionId: SID }).context?.identity).toEqual({
+      source: 'handoff',
+    })
+  })
+
+  it('identify em sessão sem _cp também marca identify', () => {
+    const OTHER = '7d4e1a2b-9c3f-4e8d-a6b5-2f1e0c9d8b7a'
+    const plugin = handoffEnrichment()
+    void plugin.identify?.(
+      new Context({
+        type: 'identify',
+        userId: 'BG1',
+        context: { sessionId: OTHER } as Context['event']['context'],
+      })
+    )
+    const event = runPage(plugin, { sessionId: OTHER })
+    expect(event.context?.identity).toEqual({ source: 'identify' })
+    expect(event.context?.handoff).toBeUndefined()
+  })
+
   it('não marca eventos de outra sessão', () => {
     window.history.replaceState(null, '', `/p1?_cp=${token(nowSeconds())}`)
     const plugin = handoffEnrichment()

@@ -7,6 +7,8 @@ import {
   HANDOFF_EVENT,
   consumeCapturedCp,
   getSessionHandoff,
+  isSessionIdentified,
+  markSessionIdentified,
   resolveCpArrival,
   storeSessionHandoff,
 } from '../lib/cp-arrival'
@@ -82,8 +84,9 @@ function adoptIdentity(analytics: Analytics, arrival: CpArrival): void {
  * Na criação: lê o `_cp` capturado, tira da URL e decide a sessão (G3). Na
  * carga: adota `aid` e `uid`. Em cada evento da sessão aberta pelo token: põe
  * `context.handoff` e `context.identity.source = "handoff"` (campos opcionais
- * lidos pelo worker) e limpa o `_cp` de URLs já copiadas. O token bruto nunca
- * vai no evento. Token ilegível é ignorado (INV-5).
+ * lidos pelo worker). Depois de um `identify` com `userId` na sessão, o
+ * `source` passa a `"identify"`. Também limpa o `_cp` de URLs já copiadas. O
+ * token bruto nunca vai no evento. Token ilegível é ignorado (INV-5).
  *
  * Registrar depois de `sessionEnrichment`: lê o `context.sessionId` do evento.
  */
@@ -100,16 +103,27 @@ export function handoffEnrichment(settings: ArrivalSettings = {}): Plugin {
     const evtCtx = (ctx.event.context ?? {}) as Record<string, unknown>
     const page = evtCtx.page as Record<string, unknown> | undefined
     const cleanPage = scrubParamFromPage(page, CP_PARAM)
-    const handoff = getSessionHandoff(evtCtx.sessionId as string | undefined)
+    const sid = evtCtx.sessionId as string | undefined
+    const handoff = getSessionHandoff(sid)
+    if (sid && ctx.event.type === 'identify' && ctx.event.userId) {
+      markSessionIdentified(sid)
+    }
+    // `identify` vence o `handoff`: depois dele, a identidade da sessão vem
+    // da própria página, não do token.
+    const source = isSessionIdentified(sid)
+      ? 'identify'
+      : handoff
+      ? 'handoff'
+      : undefined
 
-    if (handoff || cleanPage !== page) {
+    if (handoff || source || cleanPage !== page) {
       const next: Record<string, unknown> = { ...evtCtx }
       if (cleanPage !== page) next.page = cleanPage
-      if (handoff) {
-        next.handoff = { ...handoff }
+      if (handoff) next.handoff = { ...handoff }
+      if (source) {
         next.identity = {
           ...(evtCtx.identity as Record<string, unknown> | undefined),
-          source: 'handoff',
+          source,
         }
       }
       ctx.updateEvent('context', next)

@@ -184,8 +184,37 @@ export function getSessionHandoff(
   return stored && stored.sid === sid && stored.handoff ? stored.handoff : null
 }
 
+/** Sessão em que já houve um `identify` com `userId`. */
+export const IDENTIFIED_SESSION_STORAGE_KEY = 'utua_identified_sid'
+
+let memoryIdentifiedSid: string | null = null
+
+/** Marca a sessão `sid` como identificada por um `identify`. */
+export function markSessionIdentified(sid: string): void {
+  memoryIdentifiedSid = sid
+  try {
+    window.localStorage.setItem(IDENTIFIED_SESSION_STORAGE_KEY, sid)
+  } catch {
+    // storage bloqueado: vale só para esta carga
+  }
+}
+
+/** `true` quando já houve um `identify` com `userId` na sessão `sid`. */
+export function isSessionIdentified(sid: string | undefined): boolean {
+  if (!sid) return false
+  let stored = memoryIdentifiedSid
+  try {
+    stored =
+      window.localStorage.getItem(IDENTIFIED_SESSION_STORAGE_KEY) ?? stored
+  } catch {
+    // storage bloqueado: fica o da memória
+  }
+  return stored === sid
+}
+
 /** Test-only. */
 export function resetCpArrivalMemory(): void {
   memoryCaptured = null
+  memoryIdentifiedSid = null
   memoryHandoff = null
 }
