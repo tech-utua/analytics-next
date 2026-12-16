@@ -14,6 +14,7 @@ import {
   getOrCreateSessionId,
   resetSessionMemory,
 } from '../session-manager'
+import { ORIGIN_COOKIE } from '../session-origin'
 import { runSyncSession } from '../sync-session'
 import type { SyncWindow } from '../sync-globals'
 
@@ -45,7 +46,7 @@ function installGpt(): Array<Record<string, string>> {
 }
 
 function reset(): void {
-  for (const name of [SESSION_COOKIE, ACTIVITY_COOKIE]) {
+  for (const name of [SESSION_COOKIE, ACTIVITY_COOKIE, ORIGIN_COOKIE]) {
     document.cookie = `${name}=; path=/; max-age=0; SameSite=Lax`
   }
   window.localStorage.clear()
@@ -119,6 +120,28 @@ describe('runSyncSession (script síncrono do <head>)', () => {
 
     expect(w.UTUA_SESSION_ID).not.toBe(old)
     expect(w.UTUA_HANDOFF?.guard).toBe('G1')
+  })
+
+  it('G5: UTM de outra campanha gira a sessão e o handoff diz a guarda', () => {
+    window.history.replaceState(null, '', '/?utm_source=fb&utm_campaign=a')
+    runSyncSession()
+    const first = w.UTUA_SESSION_ID
+
+    // Documento seguinte, outra campanha.
+    resetSessionMemory()
+    window.history.replaceState(null, '', '/?utm_source=google&utm_campaign=b')
+    runSyncSession()
+
+    expect(w.UTUA_SESSION_ID).not.toBe(first)
+    expect(getCurrentSessionId()).toBe(w.UTUA_SESSION_ID)
+    expect(w.UTUA_HANDOFF).toMatchObject({ guard: 'G5', isNewSession: true })
+
+    // Recarga com a mesma campanha: continua, sem guarda.
+    const second = w.UTUA_SESSION_ID
+    resetSessionMemory()
+    runSyncSession()
+    expect(w.UTUA_SESSION_ID).toBe(second)
+    expect(w.UTUA_HANDOFF).toMatchObject({ guard: null, isNewSession: false })
   })
 
   it('jornada 6: _cp dentro da janela adota o sid e sai da URL antes do GPT', () => {

@@ -1,15 +1,21 @@
 import type { CpArrival } from '../lib/cp-arrival'
 import { isValidUuidV4 } from '../lib/uuid'
 import { SESSION_INACTIVITY_MS } from './session-manager'
+import {
+  type Arrival,
+  type SessionOrigin,
+  evaluateArrivalGuards,
+} from './session-origin'
 
 /**
  * Regra de sessão na chegada do documento, sem tocar DOM nem storage: recebe
  * o que foi lido e devolve a decisão (D-1 da AU-792). Quem lê e grava é o
  * casco (`sync-session.ts`), no script síncrono e no fallback do SDK.
  *
- * ⚠️ Provisório: só o passo 1 (`_cp` dentro da janela), a abertura, a G1
- * (inatividade) e a G3 (`_cp` fora da janela). As guardas G2, G4, G5 e G6 e a
- * origem da sessão são da AU-791, que troca esta função mantendo a interface.
+ * Ordem: passo 1 (`_cp` dentro da janela), abertura, G1 (inatividade), G3
+ * (`_cp` fora da janela) e as guardas de chegada G2 e G4–G6 contra a origem da
+ * sessão (`evaluateArrivalGuards`, AU-791). Sessão sem origem não gira pelas
+ * guardas, igual ao `getOrCreateSessionId`.
  */
 export type SessionGuard = 'open' | 'G1' | 'G2' | 'G3' | 'G4' | 'G5' | 'G6'
 
@@ -18,6 +24,10 @@ export interface SessionInput {
   stored: { sessionId: string | null; lastActivity: number }
   /** `_cp` desta chegada, já decodificado, ou `null`. */
   cp: CpArrival | null
+  /** Origem gravada para a sessão guardada, ou `null`. */
+  origin: SessionOrigin | null
+  /** O que esta chegada traz (UTM, click id, referrer, `tId` do `oc`). */
+  arrival: Arrival
   now: number
 }
 
@@ -27,7 +37,7 @@ export type SessionDecision =
   | { action: 'new'; guard: SessionGuard }
 
 export function decideSession(input: SessionInput): SessionDecision {
-  const { stored, cp, now } = input
+  const { stored, cp, origin, arrival, now } = input
 
   // Passo 1: o `_cp` válido é adotado antes de qualquer guarda (D24).
   if (cp && cp.continuesSession && isValidUuidV4(cp.token.sid)) {
@@ -44,5 +54,7 @@ export function decideSession(input: SessionInput): SessionDecision {
     return { action: 'new', guard: 'G1' }
   }
   if (cp) return { action: 'new', guard: 'G3' }
+  const guard = origin && evaluateArrivalGuards(origin, arrival)
+  if (guard) return { action: 'new', guard }
   return { action: 'continue', sessionId: id }
 }

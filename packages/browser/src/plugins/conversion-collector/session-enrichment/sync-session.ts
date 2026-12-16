@@ -7,10 +7,12 @@ import {
 import { generateUuidV4 } from '../lib/uuid'
 import {
   adoptSessionId,
+  getCookie,
   getOrCreateSessionId,
   readSessionPair,
   startNewSession,
 } from './session-manager'
+import { readArrival, readOrigin } from './session-origin'
 import { SessionGuard, decideSession } from './session-rules'
 import { UtuaHandoffV1, pushAdTargeting, syncWindow } from './sync-globals'
 
@@ -20,7 +22,8 @@ import { UtuaHandoffV1, pushAdTargeting, syncWindow } from './sync-globals'
  *
  * 1. tira `oc` e `_cp` da URL e guarda os valores crus para o SDK (A3: faz o
  *    papel do `OC_INLINE_SNIPPET` e do `CP_INLINE_SNIPPET`);
- * 2. decide a sessão (`decideSession`: passo 1 do `_cp`, depois as guardas);
+ * 2. decide a sessão (`decideSession`: passo 1 do `_cp`, depois G1, G3 e as
+ *    guardas de chegada G2 e G4–G6);
  * 3. gera o `render_id` do documento;
  * 4. publica `UTUA_SESSION_ID`, `UTUA_RENDER_ID`, `UTUA_HANDOFF` e o
  *    targeting do GPT; na volta do bfcache, refaz a G1 e o `render_id`.
@@ -59,7 +62,14 @@ export function runSyncSession(
   const captured = takeUndecidedCp()
   const cp = captured ? resolveCpArrival(captured.raw, captured.at) : null
 
-  const decision = decideSession({ stored: readSessionPair(), cp, now })
+  const stored = readSessionPair()
+  const decision = decideSession({
+    stored,
+    cp,
+    origin: stored.sessionId ? readOrigin(stored.sessionId, getCookie) : null,
+    arrival: readArrival(cookieDomain),
+    now,
+  })
   let sessionId: string
   let guard: SessionGuard | null = null
   let sidAdopted = false
