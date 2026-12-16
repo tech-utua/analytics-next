@@ -16,13 +16,6 @@ describe('registrableDomain', () => {
   ])('%s → %s', (host, expected) => {
     expect(registrableDomain(host)).toBe(expected)
   })
-
-  it.each(['localhost', '127.0.0.1', '[::1]', '', '   '])(
-    'sem domínio para %p',
-    (host) => {
-      expect(registrableDomain(host)).toBeUndefined()
-    }
-  )
 })
 
 describe('cookieDomainForHost', () => {
@@ -30,7 +23,10 @@ describe('cookieDomainForHost', () => {
     expect(cookieDomainForHost('chat.utua.com.br')).toBe('.utua.com.br')
   })
 
-  it('não define domain em localhost', () => {
-    expect(cookieDomainForHost('localhost')).toBeUndefined()
-  })
+  it.each(['localhost', '127.0.0.1', '[::1]', '', '   '])(
+    'não define domain para %p',
+    (host) => {
+      expect(cookieDomainForHost(host)).toBeUndefined()
+    }
+  )
 })

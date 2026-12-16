@@ -1,5 +1,8 @@
 import { OC_PARAM, decodeOcToken } from '../lib/oc-token'
 import { OC_RAW_SESSION_KEY, getStoredOcMetadata } from '../lib/oc-capture'
+import { registrableDomain, stripWww } from '../lib/registrable-domain'
+
+export { registrableDomain }
 
 /**
  * Guardas de chegada da regra de sessão (AU-791, desenho em
@@ -40,9 +43,6 @@ const LINKED_PREFIX = 'utua.'
 /** Anúncio e interstitial da mesma visita: a G6 não gira por eles (A9). */
 const AD_REFERRER_DOMAINS = ['googlesyndication.com', 'doubleclick.net']
 
-/** Segundos níveis comuns sob TLD de país (`com.br`, `co.uk`, `com.mx`). */
-const SECOND_LEVELS = ['com', 'net', 'org', 'gov', 'edu', 'co', 'ac']
-
 /**
  * O que abriu a sessão. Fica ligado ao `sid` para nunca valer para outra.
  * UTM e click id vão como hash curto: o cookie fica pequeno e não expõe o
@@ -78,24 +78,6 @@ export function shortHash(value: string): string {
     hash = Math.imul(hash, 0x01000193)
   }
   return (hash >>> 0).toString(36)
-}
-
-function stripWww(host: string): string {
-  return host.toLowerCase().replace(/^www\./, '')
-}
-
-/**
- * Domínio registrável aproximado, sem a lista de sufixos públicos: os dois
- * últimos rótulos, ou três sob TLD de país com segundo nível comum
- * (`l.facebook.com` → `facebook.com`, `chat.utua.com.br` → `utua.com.br`).
- */
-export function registrableDomain(host: string): string {
-  const labels = stripWww(host).split('.')
-  if (labels.length <= 2) return labels.join('.')
-  const tld = labels[labels.length - 1]
-  const sld = labels[labels.length - 2]
-  const take = tld.length === 2 && SECOND_LEVELS.includes(sld) ? 3 : 2
-  return labels.slice(-take).join('.')
 }
 
 function isLinkedDomain(host: string): boolean {
