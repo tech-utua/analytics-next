@@ -27,9 +27,10 @@ otimizadores que movem ou adiam scripts (WP Rocket e afins):
 
 1. Tira `oc` e `_cp` da URL (`history.replaceState`, mantendo os outros parâmetros e o `#`) e guarda os valores
    crus no `sessionStorage` para o SDK (mesmas chaves dos snippets inline).
-2. Decide a sessão: `_cp` de redirect com até 120 s de idade adota o `sid` do quiz (jornada 6). Depois, as guardas
-   (hoje G1, inatividade de 30 min, e G3, `_cp` fora da janela; G2, G4, G5 e G6 entram com a AU-791 sem mudar este
-   arquivo de instalação).
+2. Decide a sessão: `_cp` de redirect com até 120 s de idade adota o `sid` do quiz (jornada 6). Depois, as guardas:
+   G1 (30 min parado), G3 (`_cp` fora da janela) e as de chegada da AU-791 contra a origem da sessão: G2 (`oc` de
+   outro envio), G4 (outro click id), G5 (outra campanha) e G6 (outro referrer externo). `UTUA_HANDOFF.guard` diz
+   qual disparou.
 3. Gera o `render_id` do documento (UUID v4).
 4. Publica as globais e empurra `googletag.setConfig({ targeting: { session_id, render_id } })` na fila
    `googletag.cmd` (cria a fila se o GPT ainda não carregou).
@@ -63,6 +64,10 @@ mesmo `_cp` cru e adota antes de o primeiro evento sair. O SDK não decide a ses
 
 Valem a mesma ordem para os eventos, o getter `_sessionId` do stub e o `decorateUrl`/`navigate`.
 
+⚠️ **Site com `getSessionId`:** a sessão do site é outra que a do script (`UTUA_SESSION_ID`). O primeiro evento gira
+o `render_id` para não juntar duas sessões, mas o anúncio já foi pedido com a sessão e o `render_id` do script: nessa
+carga, evento e anúncio não casam. Para casar, o site precisa deixar de usar `getSessionId` ou não usar o script.
+
 ## Falhas
 
 | Situação | Efeito |
@@ -74,8 +79,8 @@ Valem a mesma ordem para os eventos, o getter `_sessionId` do stub e o `decorate
 
 ## Tamanho, cache e deploy
 
-- Teto de **3 KB gzip** no `size-limit` (`packages/browser/package.json`). Sai em ES2020 de propósito: em ES5 não
-  cabe.
+- Teto de **4,5 KB gzip** no `size-limit` (`packages/browser/package.json`). Era 3 KB no desenho (AU-786); subiu
+  quando as guardas de chegada da AU-791 entraram no script. Sai em ES2020 de propósito: cada byte conta.
 - `yarn workspace @segment/analytics-next build:conversion-sdk` gera `dist/umd/cp-session.min.js` e copia para
   `script/`.
 - O `deploy-sdk-r2.yml` sobe `js/cp-session.min.js` no R2 com `Cache-Control: public, max-age=3600,
