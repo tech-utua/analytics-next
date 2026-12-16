@@ -62,6 +62,17 @@ export class UniversalStorage<Data extends StorageObject = StorageObject> {
     This is to support few scenarios where:
     - value exist in one of the stores ( as a result of other stores being cleared from browser ) and we want to resync them
     - read values in AJS 1.0 format ( for customers after 1.0 --> 2.0 migration ) and then re-write them in AJS 2.0 format
+
+    Only stores holding a different value are written (AU-795, INV-17). The
+    collector now sets the `ajs_anonymous_id` cookie server-side so it outlives
+    Safari's cap on script-written cookies (24 h after a paid click, 7 days
+    otherwise). Rewriting the same value through `document.cookie` on every
+    read would turn it back into a script-written cookie and bring the cap back.
+
+    The comparison is `===`, which fits every current caller: only the identity
+    store (`id` / `anonymousId`) uses getAndSync, and those values are strings.
+    An object value (e.g. traits) never compares equal, so it would still be
+    rewritten on every call, which is the old behavior.
   */
   getAndSync<K extends keyof Data>(key: K): Data[K] | null {
     const val = this.get(key)
@@ -71,7 +82,17 @@ export class UniversalStorage<Data extends StorageObject = StorageObject> {
       | Data[K]
       | null
 
-    this.set(key, coercedValue)
+    this.stores.forEach((store) => {
+      try {
+        const current = (store as Store<Data>).get(key)
+        if (current === coercedValue) {
+          return
+        }
+        ;(store as Store<Data>).set(key, coercedValue)
+      } catch (e) {
+        _logStoreKeyError(store, 'set', String(key), e)
+      }
+    })
 
     return coercedValue
   }

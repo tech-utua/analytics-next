@@ -72,6 +72,54 @@ describe('UniversalStorage', function () {
     })
   })
 
+  // AU-795 (INV-17): o collector grava o ajs_anonymous_id pelo servidor; regravar o
+  // mesmo valor por document.cookie a cada leitura o rebaixaria a cookie de script.
+  // Fica antes do #set: o último teste do #set troca o getter de document.cookie e
+  // não restaura.
+  describe('#getAndSync', function () {
+    it('does not rewrite a store that already holds the value', function () {
+      jar.set('ajs_test_key', 'anon-1')
+      localStorage.setItem('ajs_test_key', JSON.stringify('anon-1'))
+      const cookie = new CookieStorage()
+      const ls = new LocalStorage()
+      const cookieSet = jest.spyOn(cookie, 'set')
+      const lsSet = jest.spyOn(ls, 'set')
+      const us = new UniversalStorage([cookie, ls])
+
+      expect(us.getAndSync('ajs_test_key')).toEqual('anon-1')
+      expect(cookieSet).not.toHaveBeenCalled()
+      expect(lsSet).not.toHaveBeenCalled()
+    })
+
+    it('resyncs only the store that lost the value', function () {
+      jar.set('ajs_test_key', 'anon-1')
+      const cookie = new CookieStorage()
+      const ls = new LocalStorage()
+      const cookieSet = jest.spyOn(cookie, 'set')
+      const us = new UniversalStorage([cookie, ls])
+
+      expect(us.getAndSync('ajs_test_key')).toEqual('anon-1')
+      expect(cookieSet).not.toHaveBeenCalled()
+      expect(getFromLS('ajs_test_key')).toEqual('anon-1')
+    })
+
+    it('restores the cookie from localStorage when the cookie is gone', function () {
+      localStorage.setItem('ajs_test_key', JSON.stringify('anon-1'))
+      const us = new UniversalStorage([new CookieStorage(), new LocalStorage()])
+
+      expect(us.getAndSync('ajs_test_key')).toEqual('anon-1')
+      expect(jar.get('ajs_test_key')).toEqual('anon-1')
+    })
+
+    it('still rewrites legacy numeric values as strings', function () {
+      localStorage.setItem('ajs_test_key', '123')
+      const us = new UniversalStorage([new LocalStorage()])
+
+      expect(us.getAndSync('ajs_test_key')).toEqual('123')
+      expect(localStorage.getItem('ajs_test_key')).toEqual('"123"')
+    })
+  })
+
   describe('#set', function () {
     it('sets the data in all storage types', function () {
       const us = new UniversalStorage<{ ajs_test_key: string }>(defaultTargets)
