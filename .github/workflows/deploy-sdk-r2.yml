@@ -70,7 +70,7 @@ jobs:
         run: yarn workspace @segment/analytics-next build:conversion-sdk
 
       - name: Checksums (compare with what domains serve)
-        run: sha256sum script/cp-sdk.build.min.js script/cp-sdk.build.js
+        run: sha256sum script/cp-sdk.build.min.js script/cp-sdk.build.js script/cp-session.min.js
 
       - name: Upload cp-sdk bundles to Cloudflare R2
         env:
@@ -94,6 +94,19 @@ jobs:
               --remote
           done
 
+          # Script síncrono do <head> (AU-792). Nome fixo: o Ad Inserter não
+          # muda a cada versão. Cache curto + stale-while-revalidate; o purge
+          # abaixo leva a versão nova na hora. Reverter = deploy da tag anterior.
+          if [ ! -f "script/cp-session.min.js" ]; then
+            echo "::error::Missing script/cp-session.min.js after build"
+            exit 1
+          fi
+          npx --yes "wrangler@${WRANGLER_VERSION}" r2 object put "${bucket}/js/cp-session.min.js" \
+            --file="script/cp-session.min.js" \
+            --content-type="application/javascript" \
+            --cache-control="public, max-age=3600, stale-while-revalidate=86400" \
+            --remote
+
       - name: Purge Cloudflare cache per zone
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.skip_purge != true }}
         env:
@@ -108,7 +121,7 @@ jobs:
             exit 1
           fi
 
-          files=(js/cp-sdk.build.min.js js/cp-sdk.build.js)
+          files=(js/cp-sdk.build.min.js js/cp-sdk.build.js js/cp-session.min.js)
           IFS=',' read -ra targets <<< "${CLOUDFLARE_SDK_PURGE_TARGETS}"
           purged=0
 
