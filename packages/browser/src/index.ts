@@ -47,7 +47,6 @@ export type {
 } from './plugins/conversion-collector'
 export {
   getOrCreateSessionId,
-  getOrCreateAnonymousId,
   SESSION_INACTIVITY_TTL_MS,
 } from './plugins/conversion-collector/lib/session'
 export {

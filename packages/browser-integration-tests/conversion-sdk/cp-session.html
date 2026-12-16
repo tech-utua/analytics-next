@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Conversion SDK E2E — cp-session (AU-792)</title>
+    <script>
+      // GPT falso: registra o targeting e o que a página via na hora.
+      window.__targeting = []
+      window.googletag = window.googletag || { cmd: [] }
+      window.googletag.setConfig = function (config) {
+        window.__targeting.push(config.targeting)
+      }
+    </script>
+    <!-- Script síncrono do <head> (AU-792), antes do GTM e dos blocos GPT -->
+    <script src="/conversion-sdk/cp-session.min.js"></script>
+    <script>
+      // "Bloco GPT" do Ad Inserter: roda logo depois e lê as globais.
+      window.__seenByGpt = {
+        search: window.location.search,
+        sessionId: window.UTUA_SESSION_ID,
+        renderId: window.UTUA_RENDER_ID,
+      }
+      var cmd = window.googletag.cmd
+      window.googletag.cmd = { push: function (fn) { fn() } }
+      for (var i = 0; i < cmd.length; i++) cmd[i]()
+    </script>
+  </head>
+  <body>
+    <h1>cp-session</h1>
+    <script>
+      window.analytics = window.analytics || { queue: [] }
+      window.analytics.writeKey = 'conversion-pipeline'
+      window.analytics.config = {
+        endpoint: '/collect',
+        appName: 'e2e-cp-session',
+        flushIntervalMs: 500,
+        batchSize: 1,
+        retryAttempts: 1,
+        enableGptSlotEvents: false,
+      }
+    </script>
+    <script src="/conversion-sdk/sdk.min.js"></script>
+  </body>
+</html>

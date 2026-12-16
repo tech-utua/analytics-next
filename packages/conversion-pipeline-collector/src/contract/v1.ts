@@ -96,6 +96,19 @@ export type V1CollectContext = Record<string, unknown> & {
     age_ms?: number
     meta?: Record<string, unknown>
   }
+  /**
+   * UUID v4 of the document that emitted the event (AU-784/AU-792): one per
+   * page load, new after a bfcache restore or a session rotation with the page
+   * open. Same value the GPT gets as the `render_id` key-value, so ad requests
+   * join their page. Read by the worker into `render_id` (AU-789). Optional.
+   */
+  renderId?: string
+  /**
+   * Who generated `renderId`: `"sync"` (the `<head>` script `cp-session.min.js`)
+   * or `"sdk"` (the script did not run, so the GPT got no keys). Not a column:
+   * read from the `context` JSON. Optional.
+   */
+  renderSource?: 'sync' | 'sdk'
 }
 
 /**

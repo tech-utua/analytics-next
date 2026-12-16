@@ -16,6 +16,8 @@ const copies = [
   ['conversion-analytics.build.js', 'conversion-analytics-sdk.build.js'],
   ['sdk.min.js', 'cp-sdk.build.min.js'],
   ['conversion-analytics.build.js', 'cp-sdk.build.js'],
+  // Script síncrono do <head> (AU-792): nome fixo, ver cp-session-sync.md.
+  ['cp-session.min.js', 'cp-session.min.js'],
 ]
 
 if (!fs.existsSync(distDir)) {
@@ -46,11 +48,13 @@ if (copied === 0) {
   process.exit(1)
 }
 
-const e2eSdk = path.join(distDir, 'sdk.min.js')
-if (fs.existsSync(e2eSdk)) {
-  fs.mkdirSync(e2eSdkDir, { recursive: true })
-  fs.copyFileSync(e2eSdk, path.join(e2eSdkDir, 'sdk.min.js'))
-  copied += 1
+for (const name of ['sdk.min.js', 'cp-session.min.js']) {
+  const e2eFile = path.join(distDir, name)
+  if (fs.existsSync(e2eFile)) {
+    fs.mkdirSync(e2eSdkDir, { recursive: true })
+    fs.copyFileSync(e2eFile, path.join(e2eSdkDir, name))
+    copied += 1
+  }
 }
 
 console.log(`Synced ${copied} file(s) to ${scriptDir} (+ E2E conversion-sdk)`)

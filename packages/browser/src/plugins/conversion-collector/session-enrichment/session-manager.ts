@@ -197,7 +197,7 @@ function arrivalRotates(sessionId: string, cookieDomain?: string): boolean {
  * A missing/unparseable activity stamp yields `0`, which callers treat as "alive"
  * rather than expired — losing the stamp alone must not rotate a valid session.
  */
-function readSessionPair(): {
+export function readSessionPair(): {
   sessionId: string | null
   lastActivity: number
 } {
@@ -332,6 +332,19 @@ export function startNewSession(cookieDomain?: string): string {
   const nextId = generateUuidV4()
   adoptSessionId(nextId, cookieDomain)
   return nextId
+}
+
+/**
+ * Seeds the memory tier with the session the synchronous `<head>` script
+ * decided (`window.UTUA_SESSION_ID`, AU-792). The memory tier is only read
+ * when neither cookie nor localStorage holds a session, so this only matters
+ * with storage blocked: events then keep the id that went to the GAM instead
+ * of minting another one. Never replaces an id already in memory.
+ */
+export function seedSessionMemory(sessionId: string | undefined): void {
+  if (memorySessionId || !sessionId || !isValidUuidV4(sessionId)) return
+  memorySessionId = sessionId
+  memoryLastActivity = Date.now()
 }
 
 /** Test-only: drops the in-memory tier so specs start from a clean slate. */

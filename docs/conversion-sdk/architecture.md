@@ -26,7 +26,7 @@
     │   │   └── gclid/fbclid/ttclid/msclkid → context.campaign
     │   │
     │   ├── [session-enrichment] (enrichment)
-    │   │   └── context.sessionId (cookie/localStorage + TTL 5min)
+    │   │   └── context.sessionId (cookie/localStorage, 30 min) + context.renderId
     │   │
     │   ├── [Optional enrichments] (before/enrichment)
     │   │   └── consent, context, identify hashing, page taxonomy e GPT

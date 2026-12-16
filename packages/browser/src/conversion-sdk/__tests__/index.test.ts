@@ -6,7 +6,6 @@ import {
   beforeEach,
   afterEach,
 } from '@jest/globals'
-import { getOrCreateAnonymousId } from '../../plugins/conversion-collector/lib/session'
 import { isValidUuidV4 } from '../../plugins/conversion-collector/lib/uuid'
 import { sha256Hex } from '../../plugins/conversion-collector/identify/sha256'
 import { decodeCpToken } from '../../plugins/conversion-collector/lib/cp-token'
@@ -346,7 +345,6 @@ describe('Conversion SDK public API', () => {
     const body = JSON.parse(String(options?.body)) as CollectPayload
     expect(isValidUuidV4(body[0]?.anonymousId ?? '')).toBe(true)
     expect((body[0]?.messageId ?? '').length).toBeGreaterThan(0)
-    expect(isValidUuidV4(getOrCreateAnonymousId())).toBe(true)
   })
 
   it('enriches page with taxonomy when enablePageTaxonomy is on', async () => {
@@ -534,9 +532,6 @@ describe('Conversion SDK public API', () => {
     })
 
     it('aid e sid do _cp são os mesmos dos eventos (sem enrichment)', async () => {
-      // Config do quiz: enableContextEnrichment desligado, então o
-      // utua_anonymous_id não é o anônimo dos eventos.
-      const storageAid = getOrCreateAnonymousId()
       await track('quiz_finished')
       const token = decodeCpToken(decorateUrl('https://utua.fr/p1').cp)
       await flush()
@@ -545,7 +540,6 @@ describe('Conversion SDK public API', () => {
       expect(event).toBeDefined()
       const aid = token && 'aid' in token ? token.aid : undefined
       expect(aid).toBe(event?.anonymousId)
-      expect(aid).not.toBe(storageAid)
       expect(token && 'sid' in token ? token.sid : undefined).toBe(
         event?.context.sessionId
       )

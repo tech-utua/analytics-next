@@ -1,6 +1,7 @@
 import { generateUuidV4, isValidUuidV4 } from '../lib/uuid'
 import type { ConversionCollectorSettings } from '../types'
-import { getOrCreateSessionId } from './session-manager'
+import { getOrCreateSessionId, seedSessionMemory } from './session-manager'
+import { getSyncHandoff, syncWindow } from './sync-globals'
 
 /**
  * Resolves the session id for an event, preferring the host-supplied
@@ -37,7 +38,17 @@ export function resolveSessionId(
   }
 
   try {
-    return getOrCreateSessionId({ cookieDomain: settings.sessionCookieDomain })
+    // Precedência A5 (AU-786/AU-792): o override acima; depois o session
+    // manager, que lê o storage gravado pelo script síncrono; e só com storage
+    // bloqueado o `window.UTUA_SESSION_ID`, que semeia a memória para o evento
+    // levar o mesmo id que foi ao GAM. O `domain` do cookie é o do site ou, sem
+    // ele, o que o script síncrono usou: os dois precisam gravar igual, senão
+    // ficam dois cookies com o mesmo nome.
+    seedSessionMemory(syncWindow()?.UTUA_SESSION_ID)
+    return getOrCreateSessionId({
+      cookieDomain:
+        settings.sessionCookieDomain ?? getSyncHandoff()?.cookieDomain,
+    })
   } catch (error) {
     // Last resort: a session-less event is invisible downstream (the
     // session_profiles materialized views filter `session_id != ''`), so an

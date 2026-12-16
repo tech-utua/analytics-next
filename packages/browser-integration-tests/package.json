@@ -8,7 +8,7 @@
   "scripts": {
     "test:int": "playwright test",
     "test:conversion-sdk": "playwright test src/conversion-sdk",
-    "pretest:conversion-sdk": "mkdir -p conversion-sdk && cp ../browser/dist/umd/sdk.min.js conversion-sdk/sdk.min.js",
+    "pretest:conversion-sdk": "mkdir -p conversion-sdk && cp ../browser/dist/umd/sdk.min.js conversion-sdk/sdk.min.js && cp ../browser/dist/umd/cp-session.min.js conversion-sdk/cp-session.min.js",
     "test:wire-contract": "playwright test src/conversion-sdk/wire-contract.spec.ts",
     "pretest:wire-contract": "mkdir -p conversion-sdk && cp ../browser/dist/umd/sdk.min.js conversion-sdk/sdk.min.js",
     "lint": "yarn concurrently 'yarn:eslint .' 'yarn:tsc --noEmit'",

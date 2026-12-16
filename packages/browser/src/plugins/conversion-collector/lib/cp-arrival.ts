@@ -125,6 +125,34 @@ export function consumeCapturedCp(): CapturedCp | null {
 }
 
 /**
+ * Onde o script síncrono (AU-792) marca a chegada que já decidiu (a hora
+ * `at`), para a página seguinte não decidir de novo o mesmo `_cp` quando o SDK
+ * não carregou e o token cru ficou guardado.
+ */
+export const CP_SYNC_DECIDED_KEY = '__bg_analytics_cp_sync'
+
+/**
+ * `_cp` capturado e ainda não decidido pelo script síncrono, sem apagar: o
+ * SDK é quem consome (identidade e `context.handoff`). Marca como decidido.
+ */
+export function takeUndecidedCp(): CapturedCp | null {
+  if (typeof window === 'undefined') return null
+  captureCpFromLocation()
+  const raw = readSession(CP_RAW_SESSION_KEY) ?? memoryCaptured?.raw ?? null
+  if (raw === null) return null
+  const storedAt = Number(readSession(CP_AT_SESSION_KEY))
+  const at =
+    Number.isFinite(storedAt) && storedAt > 0
+      ? storedAt
+      : memoryCaptured?.at ?? Date.now()
+  if (readSession(CP_SYNC_DECIDED_KEY) === String(at)) return null
+  writeSession(CP_SYNC_DECIDED_KEY, String(at))
+  // Sem hora gravada (sessionStorage bloqueado), a memória guarda a usada.
+  memoryCaptured = { raw, at }
+  return { raw, at }
+}
+
+/**
  * Decide a chegada. Token ilegível ou de e-mail (o e-mail usa o `oc` desde a
  * D15) devolve `null`: a página segue como se não houvesse `_cp` (INV-5).
  */

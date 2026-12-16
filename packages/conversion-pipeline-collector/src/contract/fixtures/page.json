@@ -26,6 +26,8 @@
       "referrer": "https://ref.example.com/",
       "search": "?utm_source=newsletter&utm_medium=email&utm_term=cc"
     },
-    "traits": {}
+    "traits": {},
+    "renderId": "770e8400-e29b-41d4-a716-446655440000",
+    "renderSource": "sync"
   }
 }

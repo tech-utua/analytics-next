@@ -1,7 +1,8 @@
 import { isValidUuidV4 } from '../../lib/uuid'
 import type { ConversionCollectorSettings } from '../../types'
 import { resolveSessionId } from '../resolve-session-id'
-import { resetSessionMemory } from '../session-manager'
+import { getOrCreateSessionId, resetSessionMemory } from '../session-manager'
+import type { SyncWindow } from '../sync-globals'
 
 const baseSettings: ConversionCollectorSettings = { endpoint: '/collector' }
 
@@ -70,5 +71,78 @@ describe('resolveSessionId', () => {
     expect(onInvalid).toHaveBeenCalledWith(
       expect.stringContaining('host blew up')
     )
+  })
+
+  describe('com o script síncrono do <head> (A5, AU-792)', () => {
+    const w = window as SyncWindow
+    const SYNC_SID = '9c1b7e42-5d3a-4f86-a2e1-6b8d4c0f7a19'
+    afterEach(() => {
+      delete w.UTUA_SESSION_ID
+      delete w.UTUA_HANDOFF
+    })
+
+    it('com storage funcionando, o storage vence a global', () => {
+      const stored = getOrCreateSessionId()
+      resetSessionMemory()
+      w.UTUA_SESSION_ID = SYNC_SID
+      expect(resolveSessionId(baseSettings)).toBe(stored)
+    })
+
+    it('storage bloqueado: usa o UTUA_SESSION_ID, que foi ao GAM', () => {
+      const getItem = jest
+        .spyOn(Storage.prototype, 'getItem')
+        .mockImplementation(() => {
+          throw new Error('blocked')
+        })
+      const cookie = jest
+        .spyOn(document, 'cookie', 'get')
+        .mockImplementation(() => '')
+      try {
+        w.UTUA_SESSION_ID = SYNC_SID
+        expect(resolveSessionId(baseSettings)).toBe(SYNC_SID)
+        expect(resolveSessionId(baseSettings)).toBe(SYNC_SID)
+      } finally {
+        getItem.mockRestore()
+        cookie.mockRestore()
+      }
+    })
+
+    it('override válido continua vencendo tudo', () => {
+      const override = '660e8400-e29b-41d4-a716-446655440000'
+      w.UTUA_SESSION_ID = SYNC_SID
+      expect(
+        resolveSessionId({ ...baseSettings, getSessionId: () => override })
+      ).toBe(override)
+    })
+
+    it('sem sessionCookieDomain, grava com o domain que o script usou', () => {
+      w.UTUA_HANDOFF = {
+        v: 1,
+        guard: null,
+        isNewSession: false,
+        renderSource: 'sync',
+        handoff: null,
+        sidAdopted: false,
+        identitySource: 'storage',
+        cookieDomain: '.utua.com.br',
+      }
+      const writes: string[] = []
+      const setter = jest
+        .spyOn(document, 'cookie', 'set')
+        .mockImplementation((v: string) => {
+          writes.push(v)
+        })
+      try {
+        resolveSessionId(baseSettings)
+      } finally {
+        setter.mockRestore()
+      }
+      expect(
+        writes.some(
+          (v) =>
+            v.startsWith('_utua_session=') && v.includes('domain=.utua.com.br')
+        )
+      ).toBe(true)
+    })
   })
 })

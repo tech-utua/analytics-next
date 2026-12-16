@@ -54,6 +54,5 @@ export { parsePathTaxonomy } from './lib/page-taxonomy'
 export {
   getOrCreateSessionId,
   getCurrentSessionId,
-  getOrCreateAnonymousId,
   SESSION_INACTIVITY_TTL_MS,
 } from './lib/session'

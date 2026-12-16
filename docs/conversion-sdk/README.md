@@ -20,6 +20,7 @@ Documentação canônica do SDK browser do Conversion Pipeline. Reflete a implem
 | [pii-and-consent.md](./pii-and-consent.md) | Hashing de PII e hooks de consentimento |
 | [onecontrol-oc.md](./onecontrol-oc.md) | Parâmetro `oc` do OneControl (clique de e-mail) e snippet antes do GTM |
 | [cp-redirect.md](./cp-redirect.md) | `_cp` de redirect do quiz para a P1: `decorateUrl`, `navigate` e flush de saída |
+| [cp-session-sync.md](./cp-session-sync.md) | Script síncrono do `<head>` (`cp-session.min.js`): sessão e `render_id` antes do GPT |
 | [migration-rollout.md](./migration-rollout.md) | Rollout e fallback do legado |
 | [../DISTRIBUTING-STATIC-SDK.md](../DISTRIBUTING-STATIC-SDK.md) | Build, deploy same-domain, CI |
 
@@ -32,5 +33,5 @@ POST {endpoint}  →  [ CollectEvent, ... ]
 - **Global:** `window.analytics` (alias `ConversionAnalytics`; `globalName` em `init`)
 - **API MVP:** `init`, `track`, `page`, `identify`
 - **Endpoint padrão:** `/collect`
-- **Session:** `context.sessionId` (cookies `_utua_session` / `_utua_last_activity`, fallback LS, TTL 5min inatividade)
+- **Session:** `context.sessionId` (cookies `_utua_session` / `_utua_last_activity`, fallback LS, 30 min de inatividade, igual ao worker); `context.renderId` por documento. Com o script síncrono do `<head>`, a sessão é decidida antes do GPT ([cp-session-sync.md](./cp-session-sync.md))
 - **Atribuição:** UTMs em `context.campaign` (env-enrichment); click-ids em `context.campaign` (click-id-enrichment)

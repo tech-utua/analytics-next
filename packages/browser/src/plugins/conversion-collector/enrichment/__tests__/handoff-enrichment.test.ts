@@ -13,8 +13,9 @@ import {
   HANDOFF_EVENT,
   resetCpArrivalMemory,
 } from '../../lib/cp-arrival'
-import { getOrCreateAnonymousId } from '../../lib/session'
 import { conversionContextEnrichment } from '../context-enrichment'
+import { runSyncSession } from '../../session-enrichment/sync-session'
+import type { SyncWindow } from '../../session-enrichment/sync-globals'
 import {
   getCurrentSessionId,
   getOrCreateSessionId,
@@ -149,6 +150,8 @@ describe('handoffEnrichment', () => {
   })
 
   it('o aid adotado sobrevive ao contextEnrichment do primeiro evento', async () => {
+    // AU-792 (D-6): o contextEnrichment não troca mais o anonymousId pela
+    // chave paralela `utua_anonymous_id`, que nem existe mais.
     window.localStorage.setItem(
       'utua_anonymous_id',
       '0b6f2d7e-1c3a-4b5d-8e9f-a1b2c3d4e5f6'
@@ -158,18 +161,18 @@ describe('handoffEnrichment', () => {
     const stored = { id: null, anon: 'local-anon' }
     const { analytics } = fakeAnalytics(stored)
     await plugin.load(new Context({ type: 'track' }), analytics)
-    expect(getOrCreateAnonymousId()).toBe(AID)
+    expect(stored.anon).toBe(AID)
 
     const context = conversionContextEnrichment({ endpoint: '/collector' })
     await context.load(new Context({ type: 'track' }), analytics)
-    const ctx = context.track?.(new Context({ type: 'track' })) as Context
+    const event = new Context({ type: 'track', anonymousId: AID })
+    const ctx = context.track?.(event) as Context
     expect(ctx.event.anonymousId).toBe(AID)
     expect(stored.anon).toBe(AID)
   })
 
   it('aid fora de UUID v4 não é adotado', async () => {
     const local = '0b6f2d7e-1c3a-4b5d-8e9f-a1b2c3d4e5f6'
-    window.localStorage.setItem('utua_anonymous_id', local)
     const bad = encodeCpToken({
       v: 1,
       t: 'r',
@@ -183,7 +186,6 @@ describe('handoffEnrichment', () => {
     const stored = { id: null, anon: local }
     const { analytics } = fakeAnalytics(stored)
     await plugin.load(new Context({ type: 'track' }), analytics)
-    expect(getOrCreateAnonymousId()).toBe(local)
     expect(stored.anon).toBe(local)
   })
 
@@ -359,5 +361,57 @@ describe('handoffEnrichment', () => {
       HANDOFF_EVENT,
       expect.objectContaining({ continued_session: false })
     )
+  })
+
+  describe('com o script síncrono do <head> (AU-792)', () => {
+    const w = window as SyncWindow
+    afterEach(() => {
+      delete w.UTUA_HANDOFF
+      delete w.UTUA_SESSION_ID
+      delete w.UTUA_RENDER_ID
+      delete w.googletag
+    })
+
+    it('G3: o SDK fica com a sessão que o script abriu, não abre outra', async () => {
+      window.history.replaceState(
+        null,
+        '',
+        `/p1?_cp=${token(nowSeconds() - 600, 'BG1')}`
+      )
+      runSyncSession()
+      const decided = w.UTUA_SESSION_ID
+
+      const plugin = handoffEnrichment()
+      expect(getCurrentSessionId()).toBe(decided)
+
+      // A identidade continua com o SDK: aid e uid do token adotados.
+      const stored = { id: null, anon: 'local-anon' }
+      const { analytics, track } = fakeAnalytics(stored)
+      await plugin.load(new Context({ type: 'track' }), analytics)
+      expect(stored).toEqual({ id: 'BG1', anon: AID })
+
+      // `handoff_in` diz o que o script decidiu.
+      await emitHandoffArrival(analytics)
+      expect(track).toHaveBeenCalledWith(
+        HANDOFF_EVENT,
+        expect.objectContaining({ continued_session: false })
+      )
+      const event = runPage(plugin, { sessionId: decided })
+      expect(event.context?.handoff).toMatchObject({ from: 'quiz.utua.com.br' })
+    })
+
+    it('dentro da janela: script adota o sid e o SDK reporta continuação', async () => {
+      window.history.replaceState(null, '', `/p1?_cp=${token(nowSeconds())}`)
+      runSyncSession()
+      handoffEnrichment()
+      expect(getCurrentSessionId()).toBe(SID)
+
+      const { analytics, track } = fakeAnalytics({ id: null, anon: null })
+      await emitHandoffArrival(analytics)
+      expect(track).toHaveBeenCalledWith(
+        HANDOFF_EVENT,
+        expect.objectContaining({ continued_session: true })
+      )
+    })
   })
 })
