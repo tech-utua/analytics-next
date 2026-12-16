@@ -80,6 +80,22 @@ export type V1CollectContext = Record<string, unknown> & {
   timezone?: string
   /** User agent, populated by `env-enrichment`. */
   userAgent?: string
+  /**
+   * Where the session's identity came from (AU-784). `handoff-enrichment`
+   * sets `"handoff"` on the session opened by a `_cp` (AU-793). Optional.
+   */
+  identity?: { source?: string }
+  /**
+   * How the session started, when it came from a `_cp` (AU-793). Read by the
+   * worker into the `handoff_*` columns (AU-789). Never carries the raw token.
+   */
+  handoff?: {
+    v?: number
+    type?: string
+    from?: string
+    age_ms?: number
+    meta?: Record<string, unknown>
+  }
 }
 
 /**

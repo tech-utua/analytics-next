@@ -1,4 +1,9 @@
 import { OC_PARAM, OcMetadata, decodeOcToken } from './oc-token'
+import {
+  readParamFromLocation,
+  removeParamFromLocation,
+  stripParamFromUrl,
+} from './url-param'
 
 /** Metadados do último clique de e-mail desta sessão de aba. */
 export const OC_SESSION_KEY = '__bg_analytics_oc'
@@ -34,38 +39,7 @@ function writeSession(key: string, value: string | null): void {
  * mantendo os outros params e o `#`. Devolve o mesmo texto quando não há `oc`.
  */
 export function stripOcFromUrl(url: string): string {
-  if (!url.includes(`${OC_PARAM}=`)) return url
-  const hashIndex = url.indexOf('#')
-  const hash = hashIndex >= 0 ? url.slice(hashIndex) : ''
-  const beforeHash = hashIndex >= 0 ? url.slice(0, hashIndex) : url
-  const queryIndex = beforeHash.indexOf('?')
-  if (queryIndex < 0) return url
-
-  const base = beforeHash.slice(0, queryIndex)
-  const kept = beforeHash
-    .slice(queryIndex + 1)
-    .split('&')
-    .filter((pair) => pair !== '' && pair.split('=')[0] !== OC_PARAM)
-  return (kept.length ? `${base}?${kept.join('&')}` : base) + hash
-}
-
-function readOcFromLocation(): string | null {
-  const search = window.location.search
-  if (!search) return null
-  const values = new URLSearchParams(search).getAll(OC_PARAM)
-  return values.length ? values[values.length - 1]! : null
-}
-
-function removeOcFromLocation(): void {
-  const current = window.location.href
-  const cleaned = stripOcFromUrl(current)
-  if (cleaned === current) return
-  try {
-    // Mantém o state para não quebrar roteadores de SPA.
-    window.history.replaceState(window.history.state, '', cleaned)
-  } catch {
-    // replaceState indisponível (ex.: sandbox); o enrichment limpa o payload.
-  }
+  return stripParamFromUrl(url, OC_PARAM)
 }
 
 /** Metadados guardados nesta sessão, ou `null`. */
@@ -93,8 +67,8 @@ export function getStoredOcMetadata(): OcMetadata | null {
 export function captureOcFromLocation(): OcMetadata | null {
   if (typeof window === 'undefined') return null
 
-  const fromUrl = readOcFromLocation()
-  if (fromUrl !== null) removeOcFromLocation()
+  const fromUrl = readParamFromLocation(OC_PARAM)
+  if (fromUrl !== null) removeParamFromLocation(OC_PARAM)
 
   const fromSnippet = readSession(OC_RAW_SESSION_KEY)
   if (fromSnippet !== null) writeSession(OC_RAW_SESSION_KEY, null)
