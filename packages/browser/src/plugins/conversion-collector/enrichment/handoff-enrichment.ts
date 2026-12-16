@@ -77,7 +77,8 @@ function adoptIdentity(analytics: Analytics, arrival: CpArrival): void {
 export function handoffEnrichment(
   settings: Pick<ConversionCollectorSettings, 'sessionCookieDomain'> = {}
 ): Plugin {
-  const arrival = resolveCpArrival(consumeCapturedCp())
+  const captured = consumeCapturedCp()
+  const arrival = captured ? resolveCpArrival(captured.raw, captured.at) : null
   if (arrival) {
     const sid = openArrivalSession(arrival, settings.sessionCookieDomain)
     storeSessionHandoff(sid, arrival.handoff)

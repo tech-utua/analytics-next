@@ -19,6 +19,19 @@ export const CP_SESSION_WINDOW_MS = 2 * 60 * 1000
  */
 export const CP_RAW_SESSION_KEY = '__bg_analytics_cp_raw'
 
+/**
+ * Hora da chegada (epoch em ms), gravada junto com o `_cp` cru. A idade do
+ * token é medida por ela: se o SDK não carregar na P1, o token só é lido na
+ * página seguinte, e medir na leitura cortaria uma sessão ativa.
+ */
+export const CP_AT_SESSION_KEY = '__bg_analytics_cp_at'
+
+/** `_cp` cru capturado e a hora da chegada. */
+export interface CapturedCp {
+  raw: string
+  at: number
+}
+
 /** Handoff da sessão aberta pelo `_cp`, compartilhado entre abas. */
 export const CP_HANDOFF_STORAGE_KEY = 'utua_handoff'
 
@@ -50,7 +63,7 @@ export interface CpArrival {
 }
 
 /** Cópia em memória, para quando o `sessionStorage` está bloqueado. */
-let memoryRaw: string | null = null
+let memoryCaptured: CapturedCp | null = null
 
 function readSession(key: string): string | null {
   try {
@@ -79,18 +92,36 @@ export function captureCpFromLocation(): void {
   const raw = readParamFromLocation(CP_PARAM)
   if (raw === null) return
   removeParamFromLocation(CP_PARAM)
-  memoryRaw = raw
+  const at = Date.now()
+  memoryCaptured = { raw, at }
   writeSession(CP_RAW_SESSION_KEY, raw)
+  writeSession(CP_AT_SESSION_KEY, String(at))
 }
 
-/** Lê e apaga o `_cp` cru capturado, da URL ou do snippet inline. */
-export function consumeCapturedCp(): string | null {
+/**
+ * Lê e apaga o `_cp` cru capturado, da URL ou do snippet inline, com a hora
+ * da chegada. Sem hora gravada (snippet antigo em cache), usa agora.
+ */
+export function consumeCapturedCp(): CapturedCp | null {
   if (typeof window === 'undefined') return null
   captureCpFromLocation()
-  const raw = readSession(CP_RAW_SESSION_KEY) ?? memoryRaw
+  const storedRaw = readSession(CP_RAW_SESSION_KEY)
+  const storedAt = Number(readSession(CP_AT_SESSION_KEY))
   writeSession(CP_RAW_SESSION_KEY, null)
-  memoryRaw = null
-  return raw
+  writeSession(CP_AT_SESSION_KEY, null)
+  const memory = memoryCaptured
+  memoryCaptured = null
+
+  if (storedRaw !== null) {
+    const at =
+      Number.isFinite(storedAt) && storedAt > 0
+        ? storedAt
+        : memory?.raw === storedRaw
+        ? memory.at
+        : Date.now()
+    return { raw: storedRaw, at }
+  }
+  return memory
 }
 
 /**
@@ -155,6 +186,6 @@ export function getSessionHandoff(
 
 /** Test-only. */
 export function resetCpArrivalMemory(): void {
-  memoryRaw = null
+  memoryCaptured = null
   memoryHandoff = null
 }

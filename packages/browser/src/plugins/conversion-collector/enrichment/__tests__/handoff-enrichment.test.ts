@@ -7,7 +7,12 @@ import {
   resetHandoffArrival,
 } from '../handoff-enrichment'
 import { encodeCpToken } from '../../lib/cp-token'
-import { HANDOFF_EVENT, resetCpArrivalMemory } from '../../lib/cp-arrival'
+import {
+  CP_AT_SESSION_KEY,
+  CP_RAW_SESSION_KEY,
+  HANDOFF_EVENT,
+  resetCpArrivalMemory,
+} from '../../lib/cp-arrival'
 import { getOrCreateAnonymousId } from '../../lib/session'
 import { conversionContextEnrichment } from '../context-enrichment'
 import {
@@ -94,6 +99,21 @@ describe('handoffEnrichment', () => {
     window.history.replaceState(null, '', `/p1?_cp=${token(nowSeconds())}`)
     handoffEnrichment()
     expect(window.location.search).toBe('')
+    expect(getCurrentSessionId()).toBe(SID)
+  })
+
+  it('token lido páginas depois mede a idade pela chegada e continua a sessão', () => {
+    // Chegou 10 s depois do redirect, mas o SDK só leu 5 min depois.
+    const redirectAt = Date.now() - 5 * 60 * 1000
+    window.sessionStorage.setItem(
+      CP_RAW_SESSION_KEY,
+      token(Math.floor(redirectAt / 1000))
+    )
+    window.sessionStorage.setItem(
+      CP_AT_SESSION_KEY,
+      String(redirectAt + 10_000)
+    )
+    handoffEnrichment()
     expect(getCurrentSessionId()).toBe(SID)
   })
 

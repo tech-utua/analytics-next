@@ -1,4 +1,5 @@
 import {
+  CP_AT_SESSION_KEY,
   CP_RAW_SESSION_KEY,
   CP_SESSION_WINDOW_MS,
   captureCpFromLocation,
@@ -93,7 +94,10 @@ describe('captura do _cp', () => {
     expect(window.location.search).toBe('?utm_source=quiz')
     expect(window.location.hash).toBe('#topo')
     expect(window.history.state).toEqual({ spa: 1 })
-    expect(consumeCapturedCp()).toBe(token)
+    expect(consumeCapturedCp()).toEqual({
+      raw: token,
+      at: expect.any(Number),
+    })
     expect(consumeCapturedCp()).toBeNull()
   })
 
@@ -104,7 +108,25 @@ describe('captura do _cp', () => {
     new Function(CP_INLINE_SNIPPET)()
     expect(window.location.search).toBe('?a=1')
     expect(window.sessionStorage.getItem(CP_RAW_SESSION_KEY)).toBe(token)
-    expect(consumeCapturedCp()).toBe(token)
+    const before = Date.now()
+    const captured = consumeCapturedCp()
+    expect(captured?.raw).toBe(token)
+    expect(captured!.at).toBeLessThanOrEqual(before)
+  })
+
+  it('a idade vem da hora da chegada, não da leitura', () => {
+    const token = redirect()
+    const arrivedAt = Date.now() - 5 * 60 * 1000
+    window.sessionStorage.setItem(CP_RAW_SESSION_KEY, token)
+    window.sessionStorage.setItem(CP_AT_SESSION_KEY, String(arrivedAt))
+    expect(consumeCapturedCp()).toEqual({ raw: token, at: arrivedAt })
+  })
+
+  it('sem hora gravada (snippet antigo), usa agora', () => {
+    const token = redirect()
+    window.sessionStorage.setItem(CP_RAW_SESSION_KEY, token)
+    const before = Date.now()
+    expect(consumeCapturedCp()!.at).toBeGreaterThanOrEqual(before)
   })
 
   it('o snippet não faz nada sem _cp', () => {
