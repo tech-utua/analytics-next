@@ -48,11 +48,18 @@ function openArrivalSession(
  */
 function adoptIdentity(analytics: Analytics, arrival: CpArrival): void {
   const user = analytics.user()
-  if (arrival.token.uid !== undefined) user.id(arrival.token.uid)
+  const { uid, aid } = arrival.token
+  // `user.id()` não limpa os traits, e o `identify` seguinte junta os traits
+  // guardados quando o id já é o mesmo: os dados da pessoa anterior iriam no
+  // `identify` da nova (INV-13). Com outra pessoa, os traits saem.
+  const changesPerson =
+    (uid !== undefined && uid !== user.id()) || aid !== user.anonymousId()
+  if (changesPerson) user.traits(null)
+  if (uid !== undefined) user.id(uid)
   // O `conversionContextEnrichment` lê o `utua_anonymous_id` em todo evento:
   // o `aid` precisa entrar lá, senão o primeiro evento já o troca de volta.
-  if (adoptAnonymousId(arrival.token.aid)) {
-    user.anonymousId(arrival.token.aid)
+  if (adoptAnonymousId(aid)) {
+    user.anonymousId(aid)
   }
 }
 

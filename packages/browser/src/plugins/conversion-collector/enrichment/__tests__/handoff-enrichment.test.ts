@@ -1,5 +1,6 @@
 import { Context } from '../../../../core/context'
 import type { Analytics } from '../../../../core/analytics'
+import { User } from '../../../../core/user'
 import {
   emitHandoffArrival,
   handoffEnrichment,
@@ -48,6 +49,7 @@ function fakeAnalytics(stored: { id: string | null; anon: string | null }) {
       if (id !== undefined) stored.anon = id
       return stored.anon
     }),
+    traits: jest.fn(() => ({})),
   }
   const track = jest.fn(() => Promise.resolve())
   return {
@@ -135,10 +137,6 @@ describe('handoffEnrichment', () => {
     const plugin = handoffEnrichment()
     const stored = { id: null, anon: 'local-anon' }
     const { analytics } = fakeAnalytics(stored)
-    ;(analytics as unknown as { user: () => object }).user = () => ({
-      ...fakeAnalytics(stored).user,
-      traits: () => ({}),
-    })
     await plugin.load(new Context({ type: 'track' }), analytics)
     expect(getOrCreateAnonymousId()).toBe(AID)
 
@@ -167,6 +165,40 @@ describe('handoffEnrichment', () => {
     await plugin.load(new Context({ type: 'track' }), analytics)
     expect(getOrCreateAnonymousId()).toBe(local)
     expect(stored.anon).toBe(local)
+  })
+
+  it('INV-13: troca de pessoa não leva os traits da anterior (User real)', async () => {
+    const user = new User({ persist: false })
+    user.identify('BG1', { email: 'a@exemplo.com', firstName: 'Ana' })
+    window.history.replaceState(
+      null,
+      '',
+      `/p1?_cp=${token(nowSeconds(), 'BG2')}`
+    )
+    const plugin = handoffEnrichment()
+    await plugin.load(new Context({ type: 'track' }), {
+      user: () => user,
+    } as unknown as Analytics)
+    user.identify('BG2', { plan: 'b' })
+    expect(user.id()).toBe('BG2')
+    expect(user.traits()).toEqual({ plan: 'b' })
+  })
+
+  it('mesma pessoa (mesmo uid e aid) mantém os traits', async () => {
+    const user = new User({ persist: false })
+    user.identify('BG1', { email: 'a@exemplo.com' })
+    user.anonymousId(AID)
+    window.history.replaceState(
+      null,
+      '',
+      `/p1?_cp=${token(nowSeconds(), 'BG1')}`
+    )
+    const plugin = handoffEnrichment()
+    await plugin.load(new Context({ type: 'track' }), {
+      user: () => user,
+    } as unknown as Analytics)
+    user.identify('BG1', { plan: 'b' })
+    expect(user.traits()).toEqual({ email: 'a@exemplo.com', plan: 'b' })
   })
 
   it('põe context.handoff e identity.source nos eventos da sessão', () => {
