@@ -1,11 +1,13 @@
-import { identify, init, page, track } from './singleton'
+import { decorateUrl, identify, init, navigate, page, track } from './singleton'
 
 export {
+  decorateUrl,
   flush,
   getDebugInfo,
   getQueueSize,
   identify,
   init,
+  navigate,
   page,
   start,
   stop,
@@ -19,7 +21,11 @@ export type {
   AnalyticsInitConfig,
   CollectRequestBody,
   DebugInfo,
+  DecorateResult,
+  DecorateSkipReason,
+  DecorateUrlOptions,
   IdentifyLegacyInput,
+  NavigateOptions,
   IdentifyOptions,
   TrackLegacyInput,
   TrackOptions,
@@ -37,6 +43,8 @@ export function attachToWindow(globalName = 'analytics'): void {
     track,
     identify,
     page,
+    decorateUrl,
+    navigate,
   }
 
   ;(window as unknown as Record<string, unknown>)[globalName] = sdk

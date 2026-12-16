@@ -155,8 +155,34 @@ export class BatchBuffer {
     return previous.then(operation).finally(release)
   }
 
-  private removeBatch(count: number): void {
-    this.queue.splice(0, count)
+  /**
+   * Removes these exact events from the queue. Matching by identity, not by
+   * "the first N", because `flushForExit()` runs outside the flush lock and
+   * may already have taken the head of the queue while a normal flush was
+   * still waiting on the network.
+   */
+  private removeEvents(batch: CollectEvent[]): CollectEvent[] {
+    const targets = new Set(batch)
+    // `bumpRetryInPlace` troca o objeto do evento; um envio que já estava em
+    // voo (keepalive de saída) e foi entregue ainda tem que sair da fila. O
+    // `messageId` sobrevive à troca, a identidade do objeto não.
+    const targetIds = new Set(
+      batch
+        .map((event) => event.messageId)
+        .filter((id): id is string => typeof id === 'string' && id !== '')
+    )
+    const removed: CollectEvent[] = []
+    this.queue = this.queue.filter((event) => {
+      if (
+        targets.has(event) ||
+        (typeof event.messageId === 'string' && targetIds.has(event.messageId))
+      ) {
+        removed.push(event)
+        return false
+      }
+      return true
+    })
+    return removed
   }
 
   /**
@@ -165,11 +191,11 @@ export class BatchBuffer {
    * localStorage-backed queue stalls the browser permanently, across reloads.
    */
   private discardBatch(
-    count: number,
+    batch: CollectEvent[],
     reason: CollectDropReason,
     sync: boolean
   ): void {
-    const dropped = this.queue.splice(0, count)
+    const dropped = this.removeEvents(batch)
     this.persist(sync)
     if (dropped.length === 0) {
       return
@@ -186,10 +212,11 @@ export class BatchBuffer {
    * Bumps the attempt counter on a failed batch and drops whatever exhausted
    * its retries.
    */
-  private bumpRetryInPlace(count: number, sync = false): void {
-    for (let i = 0; i < count && i < this.queue.length; i += 1) {
-      this.queue[i] = incrementRetryCount(this.queue[i]!)
-    }
+  private bumpRetryInPlace(batch: CollectEvent[], sync = false): void {
+    const targets = new Set(batch)
+    this.queue = this.queue.map((event) =>
+      targets.has(event) ? incrementRetryCount(event) : event
+    )
 
     let exhausted = 0
     while (
@@ -200,7 +227,7 @@ export class BatchBuffer {
     }
 
     if (exhausted > 0) {
-      this.discardBatch(exhausted, 'retry_exhausted', sync)
+      this.discardBatch(this.queue.slice(0, exhausted), 'retry_exhausted', sync)
       return
     }
 
@@ -216,13 +243,17 @@ export class BatchBuffer {
    * behavior) therefore lost every large backlog at unload.
    *
    * Never returns an empty batch: a single oversized event is handed to the
-   * transport on its own, and the transport decides.
+   * transport on its own, and the transport decides. `start` skips events
+   * already handed to a transport in the same pass.
    */
-  private peekBatchWithinBytes(maxBytes: number): {
+  private peekBatchWithinBytes(
+    maxBytes: number,
+    start = 0
+  ): {
     batch: CollectEvent[]
     body: string
   } {
-    const full = this.peekBatch(this.queue.length)
+    const full = this.queue.slice(start)
     const fullBody = buildCollectRequestBody(full)
     if (full.length <= 1 || byteLength(fullBody) <= maxBytes) {
       return { batch: full, body: fullBody }
@@ -248,22 +279,29 @@ export class BatchBuffer {
     return best
   }
 
-  async flush(): Promise<void> {
-    return this.withFlushLock(() => this.flushLocked())
+  /**
+   * `keepalive` lets the request outlive the page (used by `identify`, which
+   * often runs right before a redirect). Bodies over the keepalive limit go
+   * without it — the browser would refuse the request otherwise.
+   */
+  async flush(options?: { keepalive?: boolean }): Promise<void> {
+    return this.withFlushLock(() => this.flushLocked(options))
   }
 
-  private async flushLocked(): Promise<void> {
+  private async flushLocked(options?: { keepalive?: boolean }): Promise<void> {
     if (this.queue.length === 0) {
       return
     }
 
     const batch = this.peekBatch()
-    const batchSize = batch.length
     let delivered = false
+    const keepalive =
+      options?.keepalive === true &&
+      byteLength(buildCollectRequestBody(batch)) <= BEACON_PAYLOAD_LIMIT_BYTES
 
     try {
-      await sendEventsToCollect(batch, this.config)
-      this.removeBatch(batchSize)
+      await sendEventsToCollect(batch, this.config, { keepalive })
+      this.removeEvents(batch)
       this.persistQueue()
       delivered = true
     } catch (error) {
@@ -271,10 +309,10 @@ export class BatchBuffer {
         // A 4xx will fail identically forever. Keeping the batch would stall
         // every event behind it — including across reloads, since the queue is
         // persisted — so it is dropped and counted.
-        this.discardBatch(batchSize, 'rejected', false)
+        this.discardBatch(batch, 'rejected', false)
         throw error
       }
-      this.bumpRetryInPlace(batchSize)
+      this.bumpRetryInPlace(batch)
       throw error
     } finally {
       // Drain the whole backlog instead of one batch per interval tick — but
@@ -307,8 +345,6 @@ export class BatchBuffer {
       const { batch, body } = options?.unload
         ? this.peekBatchWithinBytes(BEACON_PAYLOAD_LIMIT_BYTES)
         : { batch: this.peekBatch(this.queue.length), body: '' }
-      const batchSize = batch.length
-
       // A single event cannot be delivered through either unload transport
       // when its serialized body exceeds the browser keepalive limit. Drop
       // only that event so smaller events behind it can still be delivered.
@@ -317,21 +353,21 @@ export class BatchBuffer {
         batch.length === 1 &&
         byteLength(body) > BEACON_PAYLOAD_LIMIT_BYTES
       ) {
-        this.discardBatch(1, 'oversized', syncPersist)
+        this.discardBatch(batch, 'oversized', syncPersist)
         continue
       }
 
       const onSuccess = () => {
-        this.removeBatch(batchSize)
+        this.removeEvents(batch)
         this.persist(syncPersist)
       }
 
       const onFailure = (error: unknown) => {
         if (error instanceof CollectDeliveryError && !error.retryable) {
-          this.discardBatch(batchSize, 'rejected', syncPersist)
+          this.discardBatch(batch, 'rejected', syncPersist)
           return
         }
-        this.bumpRetryInPlace(batchSize, syncPersist)
+        this.bumpRetryInPlace(batch, syncPersist)
       }
 
       if (options?.unload) {
@@ -357,6 +393,63 @@ export class BatchBuffer {
         onFailure(error)
         throw error
       }
+    }
+  }
+
+  /**
+   * Last delivery before the page navigates away (`navigate()`, AU-794).
+   *
+   * Synchronous on purpose: the caller assigns `location` right after, so
+   * nothing awaited here would run. It therefore skips the flush lock and the
+   * retry backoff, and includes events a normal flush still has in flight —
+   * navigation aborts that request, and losing them is worse than the rare
+   * duplicate (consumers already dedupe by `messageId`).
+   *
+   * Each slice of up to 64 KB goes by `sendBeacon`; once a beacon is refused
+   * (per-page quota), the rest goes by `fetch` with `keepalive`, not awaited.
+   * Beaconed events leave the queue; keepalive ones leave it only if the
+   * request resolves while the page is still alive. Whatever stays is
+   * persisted and resent on the next load of this origin. Never throws.
+   */
+  flushForExit(): void {
+    try {
+      let start = 0
+      let beaconAvailable = true
+
+      while (start < this.queue.length) {
+        const { batch, body } = this.peekBatchWithinBytes(
+          BEACON_PAYLOAD_LIMIT_BYTES,
+          start
+        )
+
+        // Neither transport carries a single event this large; leave it for
+        // the regular path instead of failing the whole exit.
+        if (byteLength(body) > BEACON_PAYLOAD_LIMIT_BYTES) {
+          start += batch.length
+          continue
+        }
+
+        if (
+          beaconAvailable &&
+          sendCollectViaBeacon(this.config.endpoint, body)
+        ) {
+          this.removeEvents(batch)
+          continue
+        }
+        beaconAvailable = false
+
+        void deliverCollectPayload(body, this.config, { keepalive: true })
+          .then(() => {
+            this.removeEvents(batch)
+            this.persistQueue()
+          })
+          .catch(() => undefined)
+        start += batch.length
+      }
+    } catch (error) {
+      console.warn('[utua] exit flush failed:', error)
+    } finally {
+      this.persistQueueSync()
     }
   }
 }

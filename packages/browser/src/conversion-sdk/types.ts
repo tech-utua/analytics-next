@@ -6,6 +6,27 @@ import type {
 
 export type { CollectDropReason, CollectEvent, ConversionCollectorSettings }
 
+export type {
+  CpDecorateResult as DecorateResult,
+  CpDecorateSkipReason as DecorateSkipReason,
+} from '../plugins/conversion-collector/lib/cp-decorate'
+export type { CpMeta } from '../plugins/conversion-collector/lib/cp-token'
+
+/** Opções de `decorateUrl()` (AU-794). */
+export interface DecorateUrlOptions {
+  /** Metadados livres no `_cp`. Sem PII (INV-8). */
+  meta?: Record<string, unknown>
+}
+
+/** Opções de `navigate()` (AU-794). */
+export interface NavigateOptions extends DecorateUrlOptions {
+  /**
+   * `false` quando a URL já foi decorada por `decorateUrl()` (para o quiz pôr
+   * o mesmo `cp` no Outbound Click). Padrão: `true`.
+   */
+  decorate?: boolean
+}
+
 /** POST body: native analytics-next event array. */
 export type CollectRequestBody = CollectEvent[]
 

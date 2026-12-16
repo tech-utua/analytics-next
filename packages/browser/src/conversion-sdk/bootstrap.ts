@@ -1,4 +1,8 @@
-import type { AnalyticsInitConfig } from './types'
+import type {
+  AnalyticsInitConfig,
+  DecorateUrlOptions,
+  NavigateOptions,
+} from './types'
 import { ConversionAnalyticsBrowser } from './conversion-analytics-browser'
 import { resolveInitConfig } from './write-key-config'
 import { getCurrentSessionId } from '../plugins/conversion-collector/lib/session'
@@ -65,6 +69,8 @@ function hydrateStub(
     track: api.track,
     identify: api.identify,
     page: api.page,
+    decorateUrl: api.decorateUrl,
+    navigate: api.navigate,
     config: api.config,
     writeKey: api.writeKey,
     version: api.version,
@@ -142,6 +148,12 @@ export async function bootstrapConversionAnalyticsFromWindow(): Promise<void> {
 
       return analytics.page(props as Record<string, unknown>, options as never)
     },
+    // AU-794: só existem depois do load. O quiz confere
+    // `typeof analytics.navigate === 'function'`; sem elas, navega sem `_cp`.
+    decorateUrl: (url: string, options?: DecorateUrlOptions) =>
+      analytics.decorateUrl(url, options),
+    navigate: (url: string, options?: NavigateOptions) =>
+      analytics.navigate(url, options),
     config,
     writeKey: config.writeKey,
     version: '1.0',

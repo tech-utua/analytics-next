@@ -251,3 +251,194 @@ describe('BatchBuffer resilient transport', () => {
     expect(buffer.getSize()).toBe(0)
   })
 })
+
+describe('BatchBuffer.flushForExit', () => {
+  const ok = { ok: true, status: 200, headers: new Headers() } as Response
+
+  beforeEach(() => {
+    window.localStorage.clear()
+    jest.restoreAllMocks()
+  })
+
+  // jsdom's Blob has no text().
+  function readBlob(blob: Blob): Promise<string> {
+    return new Promise((resolve) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result))
+      reader.readAsText(blob)
+    })
+  }
+
+  function mockBeacon(impl: (url: string, blob: Blob) => boolean) {
+    const beaconMock = jest.fn(impl)
+    Object.defineProperty(navigator, 'sendBeacon', {
+      value: beaconMock,
+      configurable: true,
+    })
+    return beaconMock
+  }
+
+  it('sends the whole queue by beacon synchronously and empties it', () => {
+    global.fetch = jest.fn()
+    const beaconMock = mockBeacon(() => true)
+    const buffer = createBuffer()
+    buffer.enqueue(sampleEvent({ messageId: 'a' }))
+    buffer.enqueue(sampleEvent({ messageId: 'b' }))
+
+    buffer.flushForExit()
+
+    expect(beaconMock).toHaveBeenCalledTimes(1)
+    expect(global.fetch).not.toHaveBeenCalled()
+    expect(buffer.getSize()).toBe(0)
+    expect(window.localStorage.getItem(EVENT_QUEUE_STORAGE_KEY)).toBeNull()
+  })
+
+  it('does not wait for the lock of a normal flush stuck on the network', async () => {
+    let releaseFetch!: (response: Response) => void
+    global.fetch = jest.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          releaseFetch = resolve
+        })
+    ) as typeof fetch
+    const blobs: Blob[] = []
+    mockBeacon((_url, blob) => {
+      blobs.push(blob)
+      return true
+    })
+
+    const buffer = createBuffer()
+    buffer.enqueue(sampleEvent({ messageId: 'in-flight' }))
+    const normalFlush = buffer.flush()
+    await new Promise<void>((resolve) => setTimeout(resolve, 0))
+    buffer.enqueue(sampleEvent({ messageId: 'late' }))
+
+    buffer.flushForExit()
+    const sent = (await Promise.all(blobs.map(readBlob))).join('')
+
+    // In-flight events go too: navigation would abort that request.
+    expect(sent).toContain('in-flight')
+    expect(sent).toContain('late')
+    expect(buffer.getSize()).toBe(0)
+
+    // The normal flush finishing afterwards must not remove anything else.
+    buffer.enqueue(sampleEvent({ messageId: 'after' }))
+    releaseFetch(ok)
+    await normalFlush
+    expect(buffer.getSize()).toBe(1)
+  })
+
+  it('falls back to keepalive fetch, without awaiting, once a beacon is refused', async () => {
+    const fetchMock = jest.fn().mockResolvedValue(ok)
+    global.fetch = fetchMock
+    mockBeacon(() => false)
+
+    const buffer = createBuffer()
+    buffer.enqueue(sampleEvent())
+
+    buffer.flushForExit()
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(init.keepalive).toBe(true)
+    // Still queued and persisted until the keepalive request resolves.
+    expect(window.localStorage.getItem(EVENT_QUEUE_STORAGE_KEY)).toContain(
+      'test_event'
+    )
+
+    await new Promise<void>((resolve) => setTimeout(resolve, 0))
+    expect(buffer.getSize()).toBe(0)
+  })
+
+  it('splits into slices of up to 64 KB and switches to keepalive after the first refusal', () => {
+    const fetchMock = jest.fn().mockResolvedValue(ok)
+    global.fetch = fetchMock
+    let beaconCalls = 0
+    const beaconMock = mockBeacon((_url, blob) => {
+      expect(blob.size).toBeLessThanOrEqual(64 * 1024)
+      beaconCalls += 1
+      return beaconCalls === 1
+    })
+
+    const buffer = createBuffer()
+    for (let i = 0; i < 6; i += 1) {
+      buffer.enqueue(
+        sampleEvent({
+          messageId: `msg-${i}`,
+          properties: { payload: 'x'.repeat(20 * 1024) },
+        })
+      )
+    }
+
+    buffer.flushForExit()
+
+    expect(beaconMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock.mock.calls.length).toBeGreaterThanOrEqual(1)
+    for (const [, init] of fetchMock.mock.calls as [string, RequestInit][]) {
+      expect(init.keepalive).toBe(true)
+      expect(String(init.body).length).toBeLessThanOrEqual(64 * 1024)
+    }
+  })
+
+  it('skips a single event over 64 KB and keeps it queued', () => {
+    global.fetch = jest.fn()
+    const beaconMock = mockBeacon(() => true)
+    const buffer = createBuffer()
+    buffer.enqueue(
+      sampleEvent({
+        messageId: 'huge',
+        properties: { payload: 'x'.repeat(70 * 1024) },
+      })
+    )
+    buffer.enqueue(sampleEvent({ messageId: 'small' }))
+
+    buffer.flushForExit()
+
+    expect(beaconMock).toHaveBeenCalledTimes(1)
+    expect(buffer.getSize()).toBe(1)
+  })
+
+  it('never throws, even without sendBeacon or fetch', () => {
+    Object.defineProperty(navigator, 'sendBeacon', {
+      value: undefined,
+      configurable: true,
+    })
+    global.fetch = jest.fn(() => {
+      throw new Error('boom')
+    }) as typeof fetch
+    const buffer = createBuffer()
+    buffer.enqueue(sampleEvent())
+
+    expect(() => buffer.flushForExit()).not.toThrow()
+    expect(buffer.getSize()).toBe(1)
+  })
+
+  it('removes a keepalive-delivered event even after a failed normal flush bumped its retry', async () => {
+    const pending: Array<(response: Response) => void> = []
+    global.fetch = jest.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          pending.push(resolve)
+        })
+    ) as typeof fetch
+    mockBeacon(() => false)
+
+    const buffer = createBuffer({ maxEventRetries: 5 })
+    buffer.enqueue(sampleEvent({ messageId: 'm1' }))
+    const normalFlush = buffer.flush().catch(() => undefined)
+    await new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+    buffer.flushForExit() // beacon refused → keepalive fetch in flight
+    expect(pending).toHaveLength(2)
+
+    // The normal flush fails first: bumpRetryInPlace swaps the event object.
+    pending[0]!({ ok: false, status: 500, headers: new Headers() } as Response)
+    await normalFlush
+    expect(buffer.getSize()).toBe(1)
+
+    // Then the keepalive one lands: the event must leave the queue anyway.
+    pending[1]!(ok)
+    await new Promise<void>((resolve) => setTimeout(resolve, 0))
+    expect(buffer.getSize()).toBe(0)
+  })
+})
