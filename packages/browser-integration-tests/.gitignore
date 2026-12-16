@@ -1,2 +1,3 @@
 # Copied from packages/browser/dist on pretest:conversion-sdk
 conversion-sdk/sdk.min.js
+conversion-sdk/cp-session.min.js
