@@ -412,4 +412,33 @@ describe('BatchBuffer.flushForExit', () => {
     expect(() => buffer.flushForExit()).not.toThrow()
     expect(buffer.getSize()).toBe(1)
   })
+
+  it('removes a keepalive-delivered event even after a failed normal flush bumped its retry', async () => {
+    const pending: Array<(response: Response) => void> = []
+    global.fetch = jest.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          pending.push(resolve)
+        })
+    ) as typeof fetch
+    mockBeacon(() => false)
+
+    const buffer = createBuffer({ maxEventRetries: 5 })
+    buffer.enqueue(sampleEvent({ messageId: 'm1' }))
+    const normalFlush = buffer.flush().catch(() => undefined)
+    await new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+    buffer.flushForExit() // beacon refused → keepalive fetch in flight
+    expect(pending).toHaveLength(2)
+
+    // The normal flush fails first: bumpRetryInPlace swaps the event object.
+    pending[0]!({ ok: false, status: 500, headers: new Headers() } as Response)
+    await normalFlush
+    expect(buffer.getSize()).toBe(1)
+
+    // Then the keepalive one lands: the event must leave the queue anyway.
+    pending[1]!(ok)
+    await new Promise<void>((resolve) => setTimeout(resolve, 0))
+    expect(buffer.getSize()).toBe(0)
+  })
 })

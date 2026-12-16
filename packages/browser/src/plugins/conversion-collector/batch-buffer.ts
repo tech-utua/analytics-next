@@ -163,9 +163,20 @@ export class BatchBuffer {
    */
   private removeEvents(batch: CollectEvent[]): CollectEvent[] {
     const targets = new Set(batch)
+    // `bumpRetryInPlace` troca o objeto do evento; um envio que já estava em
+    // voo (keepalive de saída) e foi entregue ainda tem que sair da fila. O
+    // `messageId` sobrevive à troca, a identidade do objeto não.
+    const targetIds = new Set(
+      batch
+        .map((event) => event.messageId)
+        .filter((id): id is string => typeof id === 'string' && id !== '')
+    )
     const removed: CollectEvent[] = []
     this.queue = this.queue.filter((event) => {
-      if (targets.has(event)) {
+      if (
+        targets.has(event) ||
+        (typeof event.messageId === 'string' && targetIds.has(event.messageId))
+      ) {
         removed.push(event)
         return false
       }
