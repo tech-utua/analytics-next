@@ -4,6 +4,72 @@
 
 ### Minor Changes
 
+- [`1c799736`](https://github.com/segmentio/analytics-next/commit/1c7997364f7120e1bbad67dfd83ac4ffd1137cff) Thanks [@pedrofreitaas](https://github.com/pedrofreitaas)! - feat(conversion-collector): rotate the session on arrival guards (AU-791)
+
+  On the first session lookup of each page load, the SDK compares the arrival with the origin of the live session and opens a new session when the `oc` `tId` changes (G2) or, for an external or missing referrer, when the click id, compared in lowercase (G4), the `utm_source`/`utm_medium`/`utm_campaign` (G5) or the registrable domain of the external referrer (G6) changes. Referrers from the same site, its subdomains or our own domains (`utua.*`, `ravenfind.com`, `emufind.com`) are internal and never rotate; `googlesyndication.com` and `doubleclick.net` do not trigger G6. Empty arrival values never rotate. The origin is stored in the `_utua_session_origin` cookie (with `sessionCookieDomain`) and in localStorage, with UTM and click id as short hashes. A session adopted or opened by the `_cp` handoff (G3) is not rotated in the same load and takes its origin from the arrival URL. Sessions from a custom `getSessionId` are not affected.
+
+* [`8f952055`](https://github.com/segmentio/analytics-next/commit/8f95205555b35c50a1e45b7c9b562c0982575992) Thanks [@JeisielRamosOliveira](https://github.com/JeisielRamosOliveira)! - feat(conversion-sdk): add `cp-session.min.js`, a synchronous `<head>` script built from the SDK session manager. It strips `oc`/`_cp` from the URL, decides the session (adopting the quiz `sid` within 120 s), generates the document `render_id` and publishes `window.UTUA_SESSION_ID`, `window.UTUA_RENDER_ID` and `window.UTUA_HANDOFF` plus the GPT targeting before the GPT loads. Every event now carries `context.renderId` and `context.renderSource`; the render id rotates with the session when it expires with the page open. The stub `_sessionId` getter follows the same precedence as events. Removes the unused `utua_anonymous_id` key and `getOrCreateAnonymousId` export: `enableContextEnrichment` no longer overrides the event `anonymousId`.
+
+- [`f54879d6`](https://github.com/segmentio/analytics-next/commit/f54879d6bb8af9a49001922924f7dc021230f46d) Thanks [@JeisielRamosOliveira](https://github.com/JeisielRamosOliveira)! - feat(conversion-sdk): add `decorateUrl()` and `navigate()` for the quiz → P1 redirect. They build the `_cp` redirect token from the current state, skip it above 2048 characters, and deliver the queue by `sendBeacon`/`keepalive` before navigating, without waiting for the flush lock or retry backoff. `identify` is now delivered with `keepalive`.
+
+* [`881daf26`](https://github.com/segmentio/analytics-next/commit/881daf2672e14d57a18875237bf2f27ed2eaacc9) Thanks [@JeisielRamosOliveira](https://github.com/JeisielRamosOliveira)! - feat(conversion-collector): adopt the OneControl `oc` `uId` as `userId` (AU-856)
+
+  When a new `oc` arrives on the page (in the URL or saved by the inline snippet), the SDK adopts its `uId` as the user id, the same way the `_cp` handoff adopts its `uid`. Events built before the adoption also go out with it. A browser without a user id keeps its `anonymous_id`; a browser with a different user id drops the stored traits and gets a new `anonymous_id` from the upstream rule. Metadata read only from the tab session (later pages) does not change the identity, and a later `identify` from the page wins. Nothing from the `oc` goes into `traits`.
+
+- [`fb19048f`](https://github.com/segmentio/analytics-next/commit/fb19048fb24d9842c8fc16599b3f2b4fe4be2671) Thanks [@pedrofreitaas](https://github.com/pedrofreitaas)! - feat(conversion-collector): read the `_cp` handoff token on arrival (AU-793)
+
+  The quiz redirects the lead to the landing page with a `_cp` redirect token. The SDK now removes it from the address bar as soon as the script runs, continues the origin session when the token is at most 2 minutes old (G3) or opens a new one otherwise, and adopts the origin `anonymousId` and `userId` (a different `userId` never keeps the local `anonymousId`, INV-13). Every event of the session opened by the token carries the optional `context.handoff` (`v`, `type`, `from`, `age_ms`, `meta`) and `context.identity.source = "handoff"`, and a `handoff_in` event is sent once per arrival. Unreadable and email tokens are ignored. The raw token never reaches the payload. `CP_INLINE_SNIPPET` strips it before GPT, like the `oc` snippet.
+
+* [`12c0b94a`](https://github.com/segmentio/analytics-next/commit/12c0b94a33061ada48648143ca399745f5b568ba) Thanks [@JeisielRamosOliveira](https://github.com/JeisielRamosOliveira)! - fix(conversion-collector): tighten the `_cp` token codec after review
+
+  `decodeCpToken` now rejects `ts` at or above 10^10 (milliseconds from `Date.now()`), `aid`/`uid` placeholders such as `"null"` and `"-1"`, and ids over 128 characters. `encodeCpToken` returns `string | null` and returns `null` whenever the decoder would reject its own output, so a redirect never carries a token the destination drops. The docs state that `meta` carries no PII (INV-8).
+
+- [`237d0cd7`](https://github.com/segmentio/analytics-next/commit/237d0cd77245fd490ae4649398d5452fb535ae9a) Thanks [@JeisielRamosOliveira](https://github.com/JeisielRamosOliveira)! - feat(conversion-collector): read the OneControl `oc` email-click param
+
+  OneControl appends `oc` (base64url JSON, unsigned) to the landing URL when a lead clicks an email link. The new `onecontrol-enrichment` before-plugin removes it from the address bar as soon as the SDK script runs, keeps the decoded metadata (`oId`, `pId`, `uId`, `ty`, `cId`, `sId`, `stId`, `tId`) in `sessionStorage` and adds it to every event as the optional `context.onecontrol` field. The decoder ignores unknown fields, drops invalid known fields one by one and ignores any version other than 1. `oc` never reaches `query_params` or the page URLs in the payload. An inline snippet (`OC_INLINE_SNIPPET`) strips it before GTM and pixels, since the SDK loads async. The base64url helpers move from `cp-token.ts` to `base64url.ts`.
+
+* [`4f206595`](https://github.com/segmentio/analytics-next/commit/4f206595a93af97b0ce01e3bfd9139b136bb913a) Thanks [@furtadosamuel](https://github.com/furtadosamuel)! - Add Lotame Analytics enrichment support for the Conversion SDK.
+
+### Patch Changes
+
+- [`d09b7920`](https://github.com/segmentio/analytics-next/commit/d09b79209c53e7ff1030bb17af0e42f973813cd6) Thanks [@JeisielRamosOliveira](https://github.com/JeisielRamosOliveira)! - fix(conversion-collector): stamp context.app.name and context.library on the always-on native pipeline so app_name and sdk_version reach the collector without enabling context enrichment (AU-165)
+
+* [`8fe01781`](https://github.com/segmentio/analytics-next/commit/8fe017815b68348d589457287f1e4c199f36172c) Thanks [@JeisielRamosOliveira](https://github.com/JeisielRamosOliveira)! - fix(conversion-collector): keep the landing case of click ids and UTMs on internal navigation (AU-788)
+
+  The utua.com.br theme forwards the query params lowercased on its internal links, so the next page carried `fbclid=iwar…` while the landing had `fbclid=IwAR…`, and the collector stored the lowercased value (it prefers `context.campaign`, read from the current URL). The new `attribution-case-restore` before-plugin puts back the landing value kept in `sessionStorage` whenever the current value matches it ignoring case. A different value is a new click and is kept.
+
+- [`606f53a6`](https://github.com/segmentio/analytics-next/commit/606f53a6b924ed82f1aeabff10648692ccbf2626) - fix(storage): getAndSync só regrava o storage cujo valor mudou (AU-795)
+
+  Antes, toda leitura do `anonymousId` regravava o `ajs_anonymous_id` por `document.cookie`. Agora que o collector grava esse cookie pelo servidor, isso o rebaixaria a cookie de script e o Safari voltaria a cortá-lo para 24 h depois de clique pago (INV-17). O resync de um storage que perdeu o valor e a conversão do formato legado (número para string) continuam iguais.
+
+* [`329025bc`](https://github.com/segmentio/analytics-next/commit/329025bce578db25c4d4eb3bf1ba114b305e456e) - fix(conversion-collector): stop losing events to a stalled or dead delivery queue
+
+  Four defects could each drop every event from a browser, not just a percentage of them:
+
+  - a non-retryable response (4xx) left the batch at the head of the queue forever, so a single 400/403/413 — a WAF rule, an expired token, an oversized payload — ended collection for that browser permanently, surviving reloads because the queue is persisted. Rejected batches are now discarded and reported through the new `onDrop` callback, and a retry ceiling (`maxEventRetries`, default 10) keeps a repeatedly failing batch from blocking the queue behind it.
+  - `flushAll` stopped the flush interval, but it also runs on `visibilitychange -> hidden`, which fires on a plain tab switch. After the first time the user switched away, the periodic flush never ran again. `stop()` now belongs to the plugin's `unload()`, and `visibilitychange -> visible` / `pageshow` re-arm the buffer.
+  - every tab wrote the same `localStorage` key with its own in-memory queue, so the last writer erased whatever the other tab had pending. Each tab now owns its queue key; queues left by tabs that are gone are adopted on boot, and the pre-split key is migrated.
+  - the persistence cap trimmed the newest events but the queue drains from the head, so what it actually discarded were the oldest undelivered events — including the entry `page` carrying the campaign attribution. It now trims from the tail and reports what it dropped.
+
+  Also: the unload payload is split into batches within the 64 KB limit that `sendBeacon` and `fetch({keepalive})` both impose (one oversized body was silently failing), the queue drains fully after a successful send instead of one batch per tick, and a failed flush no longer surfaces as an unhandled rejection.
+
+- Bump `js-cookie` to the patched 3.0.7 release to address CVE-2026-46625.
+
+* [`de02a216`](https://github.com/segmentio/analytics-next/commit/de02a21652369cdfda81f473227b583511607103) - Fix Conversion SDK `identify()` sending an empty `user_id`: derive it from BGID trait or SHA-256(email) when the caller doesn't pass an explicit userId. Also tag identify traits with `traits.navec` (and `traits.lotame` when configured) to identify the data source.
+
+- [`88157548`](https://github.com/segmentio/analytics-next/commit/88157548d857c38ff769f8b8d4936a45e3ddf172) - fix(conversion-collector): make the cookie-backed session survive blocked storage, subdomain hops and a missing activity stamp
+
+  - adds an in-memory tier so a page load keeps one `context.sessionId` when cookies and localStorage are both unavailable (Safari private/ITP, third-party iframe, CMP before consent) instead of minting a new id per event
+  - adds the optional `sessionCookieDomain` init option so the session survives subdomain navigation; the legacy host-only cookies are dropped once per page load, after the current session is read
+  - keeps a valid session id when only its `lastActivity` stamp is missing, instead of rotating
+  - validates the host-supplied `getSessionId` override against UUID v4 (the collector rejects anything else with `invalid_session_id`) and never lets it throw an event through without a session
+
+* [`07cd91f3`](https://github.com/segmentio/analytics-next/commit/07cd91f376d38e0361b8ddd1737c1c25e6bff81d) Thanks [@furtadosamuel](https://github.com/furtadosamuel)! - Add twclid click-id enrichment and cover resilient Conversion SDK transport flows.
+
+## 1.84.0
+
+### Minor Changes
+
 - [#1342](https://github.com/segmentio/analytics-next/pull/1342) [`65951526`](https://github.com/segmentio/analytics-next/commit/65951526ddd696d14ca250453ccad48d170dc60a) Thanks [@MichaelGHSeg](https://github.com/MichaelGHSeg)! - Unify and harden HTTP response handling and retry behavior across browser and node SDKs.
 
   - Browser (`@segment/analytics-next`) - Add config-driven response handling for Segment.io delivery (`httpConfig` with rate-limit/backoff controls). - Improve batching/dispatcher retry semantics for 429 and transient failures. - Use configured `protocol` for batching requests when `apiHost` has no scheme, while preserving compatibility for `apiHost` values that already include `http://` or `https://`.
