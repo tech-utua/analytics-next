@@ -59,6 +59,29 @@ export function getStoredOcMetadata(): OcMetadata | null {
 }
 
 /**
+ * Último `oc` válido lido da URL ou do snippet nesta página e ainda não
+ * consumido. Fica em memória: a primeira leitura (em `browser-entry`) tira o
+ * `oc` da URL antes de o plugin existir, e a sessão não separa um clique novo
+ * de metadados de uma página anterior.
+ */
+let freshOc: OcMetadata | null = null
+
+/**
+ * Devolve uma vez os metadados do `oc` lido nesta página (clique novo) e
+ * esquece. `null` quando não houve `oc` novo desde a última chamada.
+ */
+export function takeFreshOcMetadata(): OcMetadata | null {
+  const meta = freshOc
+  freshOc = null
+  return meta
+}
+
+/** Test-only. */
+export function resetFreshOcMemory(): void {
+  freshOc = null
+}
+
+/**
  * Lê o `oc` da URL (ou o que o snippet inline guardou), tira ele da barra de
  * endereço e guarda os metadados na sessão. Um `oc` novo e válido substitui o
  * anterior; um `oc` ilegível é removido da URL e ignorado. Idempotente: pode
@@ -78,6 +101,7 @@ export function captureOcFromLocation(): OcMetadata | null {
     const meta = decodeOcToken(raw)
     if (meta) {
       writeSession(OC_SESSION_KEY, JSON.stringify(meta))
+      freshOc = meta
       return meta
     }
   }
