@@ -40,8 +40,18 @@ o redirect chega sem ele e a página funciona normalmente.
 4. **Põe em `context.onecontrol`** em todo evento (`page`, `track`, `identify`, ...).
 5. **Nunca deixa o `oc` em `query_params`, `context.page.url/search/referrer` nem em
    `properties.url/search/referrer`.**
-6. **Não usa o `oc` como identidade:** nada vai para `traits` nem vira `userId`. O valor não é
-   assinado (qualquer um monta um) e o `uId` muda por projeto do OneControl.
+6. **Adota o `uId` como `userId` num clique novo** (`oc` na URL ou no snippet desta página), do
+   mesmo jeito que o `_cp` adota o `uid`. Sem isso, quem abre o e-mail em outro navegador não
+   passa pelo `identify` do quiz e os eventos saem sem `user_id` (piloto da ZA, ~90% das sessões
+   de e-mail). Premissa (decisão de 23/12/2026): o `uId` é o mesmo valor do `project.uid` que o
+   quiz manda no `identify`.
+   - Navegador sem `userId`: só grava o id; o `anonymous_id` fica.
+   - Navegador com outro `userId`: apaga os traits guardados, e o upstream troca o
+     `anonymous_id`, para os dados de uma pessoa não irem nos eventos da outra.
+   - Metadados que vêm só da sessão (páginas seguintes da aba) não mexem na identidade, e um
+     `identify` da página depois do clique vence.
+   - Nada do `oc` vai para `traits`. O valor não é assinado (qualquer um monta um): serve para
+     atribuição e análise, nunca para login nem para preencher dados na página.
 
 ## Snippet inline: obrigatório antes do GTM
 

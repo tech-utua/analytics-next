@@ -5,7 +5,9 @@ import {
   OC_SESSION_KEY,
   captureOcFromLocation,
   getStoredOcMetadata,
+  resetFreshOcMemory,
   stripOcFromUrl,
+  takeFreshOcMetadata,
 } from '../oc-capture'
 import {
   QUERY_PARAMS_SESSION_KEY,
@@ -26,6 +28,7 @@ function goTo(pathAndQuery: string, state: unknown = null): void {
 beforeEach(() => {
   window.sessionStorage.clear()
   goTo('/')
+  resetFreshOcMemory()
 })
 
 describe('stripOcFromUrl', () => {
@@ -99,5 +102,36 @@ describe('query_params da sessão', () => {
     expect(getOrCaptureSessionQueryParams()).toEqual({
       utm_source: 'onecontrol',
     })
+  })
+})
+
+describe('takeFreshOcMetadata', () => {
+  it('devolve uma vez o oc lido da URL nesta página', () => {
+    goTo(`/lp?oc=${campaign.token}`)
+    captureOcFromLocation()
+    captureOcFromLocation()
+    expect(takeFreshOcMetadata()).toEqual(campaign.expected)
+    expect(takeFreshOcMetadata()).toBeNull()
+  })
+
+  it('vale para o oc guardado pelo snippet inline', () => {
+    window.sessionStorage.setItem(OC_RAW_SESSION_KEY, campaign.token)
+    captureOcFromLocation()
+    expect(takeFreshOcMetadata()).toEqual(campaign.expected)
+  })
+
+  it('metadados só da sessão não contam como clique novo', () => {
+    window.sessionStorage.setItem(
+      OC_SESSION_KEY,
+      JSON.stringify(campaign.expected)
+    )
+    expect(captureOcFromLocation()).toEqual(campaign.expected)
+    expect(takeFreshOcMetadata()).toBeNull()
+  })
+
+  it('oc ilegível não conta como clique novo', () => {
+    goTo('/lp?oc=lixo')
+    captureOcFromLocation()
+    expect(takeFreshOcMetadata()).toBeNull()
   })
 })
